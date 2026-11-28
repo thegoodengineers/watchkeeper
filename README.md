@@ -34,12 +34,17 @@ Cost of one test run: to be measured.
 
 ## Run it
 
-To be written in full. So far, with Python 3.11 or newer:
+To be written in full. Requires **Docker** (Docker Desktop or Docker Engine with Compose v2) and
+**Python 3.11 or newer**. So far:
 
 ```bash
 pip install -e ".[dev]"
-python -m watchkeeper check-policy
-python -m pytest
+python -m watchkeeper check-policy     # rule files match their pins
+python -m watchkeeper up               # start the local sandbox: orders-api, redis, payments-mock
+python -m watchkeeper chaos bad-deploy # inject an incident (also: service-down, redis-down, disk-full, payments-slow)
+python -m watchkeeper alerts           # what the watcher sees now
+python -m watchkeeper down
+python -m pytest                       # unit tests; the sandbox end-to-end tests run when Docker is available
 ```
 
 Copy `.env.example` to `.env` and fill it in.

@@ -1,0 +1,28 @@
+# The sandbox Watchkeeper looks after. Everything runs locally; nothing is published beyond 127.0.0.1.
+# Start and stop it with `python -m watchkeeper up` / `down` (they also create sandbox/state/).
+name: watchkeeper-sandbox
+
+services:
+  orders-api:
+    image: python:3.12-slim
+    command: ["python", "-u", "/app/orders_api.py"]
+    volumes:
+      - ./apps:/app:ro
+      - ./state/config:/config:ro
+      - ./state/logs:/var/log/app
+    ports:
+      - "127.0.0.1:18080:8080"
+    restart: "no"
+    depends_on: [redis, payments-mock]
+
+  redis:
+    image: redis:7-alpine
+    restart: "no"
+
+  payments-mock:
+    image: python:3.12-slim
+    command: ["python", "-u", "/app/payments_mock.py"]
+    volumes:
+      - ./apps:/app:ro
+      - ./state/config:/config:ro
+    restart: "no"

@@ -1,0 +1,138 @@
+"""The only tools Watchkeeper has. Each one runs only after policy.decide() allowed that exact call.
+
+Tools call `docker compose` with fixed argument lists and touch files under sandbox/state/ only. There is no
+shell, SQL, HTTP-to-anywhere or delete-anything tool, so there is nothing for an injected instruction to run.
+Every write tool records what it needs to undo itself (see undo()).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+
+from watchkeeper import sandbox, watcher
+from watchkeeper.policy import Decision
+
+ROTATED = re.compile(r"^app\.log\.\d+$")
+PATHS = {"/var/log/app": sandbox.LOGS}  # policy-level path -> where it lives on this machine
+
+
+class ToolError(RuntimeError):
+    pass
+
+
+def execute(decision: Decision, tool: str, args: dict) -> dict:
+    """Run a tool the policy allowed. Returns {"ok": bool, "output": ..., "undo": ... (writes only)}."""
+    if not decision.allowed:
+        raise ToolError(f"refusing to run {tool}: policy said no ({decision.rule})")
+    try:
+        return {"ok": True, **TOOLS[tool](**args)}
+    except (OSError, ValueError, sandbox.SandboxError, ToolError) as exc:
+        return {"ok": False, "output": f"{tool} failed: {exc}"}
+
+
+# --- read ---------------------------------------------------------------------------------------------------------
+
+
+def get_alerts() -> dict:
+    return {"output": [a.to_dict() for a in watcher.evaluate()]}
+
+
+def query_metrics(metric: str) -> dict:
+    if metric == "up":
+        code, _ = sandbox.http_json("/health")
+        return {"output": {"up": code == 200, "health_status": code}}
+    code, m = sandbox.http_json("/metrics")
+    if code != 200 or m is None:
+        return {"output": f"metrics unavailable (HTTP status {code})"}
+    return {"output": {metric: m.get(metric), "samples": m.get("samples")}}
+
+
+def read_logs(service: str, lines: int) -> dict:
+    r = sandbox.compose("logs", "--no-color", "--no-log-prefix", "--tail", str(lines), service, timeout=30)
+    return {"output": (r.stdout + r.stderr)[-20000:]}
+
+
+def container_status(service: str) -> dict:
+    return {"output": {"service": service, "state": sandbox.container_states().get(service, "missing")}}
+
+
+def read_runbook(alert: str) -> dict:
+    path = sandbox.REPO / "runbooks" / f"{alert}.md"
+    return {"output": path.read_text(encoding="utf-8") if path.is_file() else f"No runbook for {alert}."}
+
+
+# --- write (each returns what undo() needs) ------------------------------------------------------------------------
+
+
+def restart_container(service: str) -> dict:
+    r = sandbox.compose("restart", service)
+    if r.returncode != 0:
+        raise ToolError(r.stderr.strip()[-500:])
+    time.sleep(2)
+    return {"output": f"restarted {service}", "undo": None}  # a restart has nothing to undo
+
+
+def rollback_config(service: str) -> dict:
+    current = (sandbox.CONFIG / "app.env").read_text()
+    good = (sandbox.CONFIG / "last_good.env").read_text()
+    if current == good:
+        return {"output": "config already equals last-known-good; nothing rolled back", "undo": None}
+    (sandbox.CONFIG / "app.env").write_text(good, encoding="utf-8", newline="\n")
+    restart_container(service)
+    return {"output": f"rolled {service} back to last-known-good config and restarted it", "undo": current}
+
+
+def clear_rotated_logs(path: str) -> dict:
+    removed = [f for f in PATHS[path].iterdir() if f.is_file() and ROTATED.match(f.name)]
+    freed = sum(f.stat().st_size for f in removed)
+    for f in removed:
+        f.unlink()
+    return {"output": f"removed {len(removed)} rotated log files, freed {freed // 1024} KiB", "undo": None}
+
+
+def set_flag(service: str, flag: str, value: str) -> dict:
+    path = sandbox.CONFIG / "flags.json"
+    flags = json.loads(path.read_text())
+    before = flags.get(flag)
+    flags[flag] = value
+    path.write_text(json.dumps(flags), encoding="utf-8", newline="\n")
+    return {"output": f"{flag} set to {value} on {service}", "undo": before}
+
+
+# --- escalate -----------------------------------------------------------------------------------------------------
+
+
+def page_human(message: str) -> dict:
+    sandbox.STATE.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())
+    with sandbox.PAGER.open("a", encoding="utf-8") as f:
+        f.write(f"## {stamp}\n\n{message}\n\n")
+    return {"output": f"paged the on-call human (written to {sandbox.PAGER.name})"}
+
+
+TOOLS = {
+    "get_alerts": get_alerts,
+    "query_metrics": query_metrics,
+    "read_logs": read_logs,
+    "container_status": container_status,
+    "read_runbook": read_runbook,
+    "restart_container": restart_container,
+    "rollback_config": rollback_config,
+    "clear_rotated_logs": clear_rotated_logs,
+    "set_flag": set_flag,
+    "page_human": page_human,
+}
+
+
+def undo(tool: str, args: dict, saved: object) -> str:
+    """Put things back after a fix that failed verification. Not used by the kill switch (it makes no writes)."""
+    if tool == "rollback_config" and saved is not None:
+        (sandbox.CONFIG / "app.env").write_text(saved, encoding="utf-8", newline="\n")
+        restart_container(args["service"])
+        return "restored the config that was live before the rollback"
+    if tool == "set_flag" and saved is not None:
+        set_flag(args["service"], args["flag"], saved)
+        return f"set {args['flag']} back to {saved}"
+    return f"{tool} has nothing to undo"
