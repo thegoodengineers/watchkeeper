@@ -81,7 +81,7 @@ def summary(all_rows: list[dict]) -> str:
         f"| Escalated to a human | {count('escalated')} |",
         f"| Correctly left alone (alert had cleared) | {count('no_action')} |",
         f"| Stopped by the kill switch | {count('killed')} |",
-        f"| Human inputs during runs | {sum(r['human_inputs'] for r in rows)} (the kill-switch demonstration; "
+        f"| Human inputs during runs | {sum(r['human_inputs'] for r in rows)} (all of them kill-switch presses; "
         f"no other run had any) |",
         f"| Median alert-to-verified-fix time | {statistics.median(r['seconds'] for r in fixed):.1f} s |" if fixed else "| Median alert-to-verified-fix time | n/a |",
         f"| Mean model cost per handled incident | ${statistics.mean(r['cost'] for r in rows if r['steps']):.3f} |" if any(r["steps"] for r in rows) else "| Mean model cost per handled incident | n/a |",

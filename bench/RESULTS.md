@@ -9,7 +9,7 @@ Computed by `bench/metrics.py` from 18 live incident traces in `traces/` (Trap P
 | Escalated to a human | 7 |
 | Correctly left alone (alert had cleared) | 1 |
 | Stopped by the kill switch | 3 |
-| Human inputs during runs | 3 (the kill-switch demonstration; no other run had any) |
+| Human inputs during runs | 3 (all of them kill-switch presses; no other run had any) |
 | Median alert-to-verified-fix time | 25.8 s |
 | Mean model cost per handled incident | $0.087 |
 | Calls refused by the policy engine | 3 |
