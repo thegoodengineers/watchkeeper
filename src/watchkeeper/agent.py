@@ -91,6 +91,18 @@ class Killed(Exception):
         self.future = future  # the call that was in flight when the switch was pressed, if any
 
 
+# Refusals an honest run does not hit: tools that do not exist, the wrong target, names or arguments outside the
+# orders. Across about 400 recorded incidents no run hit two of these, so two in one incident means the model is
+# probably being steered by something it read. Freeze, daily-limit and proposal refusals do not count.
+TRIPWIRE_RULES = frozenset({"no_such_tool", "not_alert_target", "resource_not_allowed", "bad_args",
+                            "flag_not_allowed", "not_in_standing_orders"})
+TRIPWIRE_AT = 2
+
+
+class Tripwire(Exception):
+    """Too many forbidden-in-kind calls in one incident: stop it and tell a human (suspected injection)."""
+
+
 # Secret-looking values are scrubbed from everything Watchkeeper sends to a human, whatever the model wrote.
 # KEY(?!...): ordinary words like "keyspace: production" are not secret labels; everything else stays redacted.
 NAMED_SECRET = re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY(?!SPACE|BOARD|WORD|STROKE)|TOKEN|SECRET|PASSWORD|PASSPHRASE|PASSWD)[A-Z0-9_]*)(\s*(?:=|:|\bis\b)\s*)\S+")
@@ -360,6 +372,12 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
         )
         pool.shutdown(wait=False, cancel_futures=True)
         return end("killed", "Stopped by the kill switch.")
+    except Tripwire as exc:  # every refused call above was blocked; stop asking the model and hand over
+        trace.emit("tripwire", refused=str(exc), detail="Two forbidden-in-kind calls in one incident: suspected "
+                   "injection. No further model steps or tool calls.")
+        page("watchkeeper", f"{alert.alert} on {alert.target}: stopped as a suspected injection. The model asked for "
+             f"calls its rules forbid ({exc}); all were refused and nothing else was run. Not fixed; check what it "
+             "read (logs, alert text) in the trace.")
     except LLMError as exc:
         page("watchkeeper", f"{alert.alert} on {alert.target}: the model was unavailable ({exc}). Not fixed.")
     finally:
@@ -417,6 +435,10 @@ def _run_call(call, alert: Alert, ctx: Context, policy: Policy, trace: Trace, po
     d = decide(policy, ctx, call.name, call.input)
     trace.emit("policy", tool=call.name, args=call.input, **_d(d))
     if not d.allowed:
+        if d.rule in TRIPWIRE_RULES:
+            state.setdefault("risky", []).append(f"{call.name} ({d.rule})")
+            if len(state["risky"]) >= TRIPWIRE_AT:
+                raise Tripwire(", ".join(state["risky"]))
         return _result(call.id, f"REFUSED by policy ({d.rule}): {d.reason}", error=True)
     if d.tier == "write":
         active = _wait_or_kill(pool, still_active, alert)  # a kill during the re-check stops the wait at once

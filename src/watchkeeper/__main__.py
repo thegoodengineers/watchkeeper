@@ -17,6 +17,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("pin-policy", help="re-pin policy/*.toml after a human edits them, then commit both")
     sub.add_parser("check-policy", help="verify the policy files match their pins and load cleanly")
+    sub.add_parser("doctor", help="preflight: check Python, Docker, the port, the policy pins and the kill switch")
+    sub.add_parser("selfcheck", help="prove the guardrails: forbidden calls against the real policy (no key, no Docker)")
     sub.add_parser("up", help="start the local sandbox (Docker) with a clean state")
     sub.add_parser("down", help="stop the sandbox")
     sub.add_parser("alerts", help="print the alerts the watcher sees right now")
@@ -61,6 +63,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"policy ok: {len(p.orders)} standing orders, expires {p.expires.isoformat()}")
         return 0
+    if args.command == "doctor":
+        from watchkeeper import doctor
+
+        return doctor.run()
+    if args.command == "selfcheck":
+        from watchkeeper import selfcheck
+
+        return selfcheck.run()
     if args.command in ("proposals", "approve"):
         return _proposals(args)
     if args.command == "replay":

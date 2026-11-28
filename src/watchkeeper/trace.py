@@ -110,6 +110,8 @@ def render(e: dict) -> str:
     elif t == "escalate":
         kind = "FYI TO HUMAN (no wake-up)" if e.get("urgency") == "fyi" else "PAGED HUMAN"
         body = f"{kind} ({e['by']}): {_short(e['message'], 200)}"
+    elif t == "tripwire":
+        body = f"TRIPWIRE: {e['detail']} Refused: {e['refused']}"
     elif t == "killed":
         ms = e.get("stopped_ms_after_press")
         body = "KILL SWITCH: " + (f"agent stopped {ms} ms after the press; " if ms is not None else "") + e["detail"]

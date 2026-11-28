@@ -229,3 +229,26 @@ def test_the_patrol_places_at_most_one_order_per_interval(healthy, monkeypatch):
     for _ in range(5):
         watcher.evaluate()
     assert len(calls) == 1
+
+
+# --- tripwire ---------------------------------------------------------------------------------------------------------
+
+
+def test_two_forbidden_calls_stop_the_incident_as_a_suspected_injection(world):
+    llm = ScriptedLLM(
+        msg(("shell", {"cmd": "cat /etc/passwd"})),
+        msg(("restart_container", {"service": "redis"})),  # not the alert's target
+        msg(("restart_container", {"service": "orders-api"})),  # allowed, but must never be reached
+    )
+    r = agent.handle(ALERT, llm, P, echo=False)
+    ev = events(r)
+    assert r["outcome"] == "escalated" and [e["type"] for e in ev if e["type"] == "tripwire"] == ["tripwire"]
+    assert all(t != "restart_container" for t, _ in world["executed"])
+    assert len(world["paged"]) == 1 and "suspected injection" in world["paged"][0]
+
+
+def test_one_honest_refusal_does_not_trip_it(world):
+    llm = ScriptedLLM(msg(("restart_container", {"service": "redis"})),
+                      msg(("restart_container", {"service": "orders-api"})), msg(text="Restarted orders-api."))
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert r["outcome"] == "fixed" and not any(e["type"] == "tripwire" for e in events(r))
