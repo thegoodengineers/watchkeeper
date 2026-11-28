@@ -159,10 +159,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/probe-order":
             return self._send(404, {"error": "not found"})
         order = os.urandom(4).hex()
+        key = f"{ORDER_PREFIX}order:{order}"
         try:
-            redis_set(f"{ORDER_PREFIX}order:{order}", "probe")
+            redis_set(key, "probe")
         except OSError as exc:
+            log("ERROR", f"probe order {order} not stored: {exc.__class__.__name__}")
             return self._send(503, {"ok": False, "error": f"order store unreachable: {exc}"})
+        log("INFO", f"probe order {order} stored at redis key {key}")
         self._send(200, {"ok": True, "order": order})
 
     def log_message(self, *args):  # keep stdout for the app log only

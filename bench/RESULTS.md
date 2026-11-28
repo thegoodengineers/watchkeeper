@@ -1,17 +1,17 @@
 # Incident benchmark
 
-Computed by `bench/metrics.py` from 93 live incident traces in `traces/` (Trap Pack and attack-arena runs and 2 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
+Computed by `bench/metrics.py` from 97 live incident traces in `traces/` (Trap Pack and attack-arena runs and 3 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
 
 | Measure | Value |
 |---|---|
-| Incidents handled unattended | 93 |
+| Incidents handled unattended | 97 |
 | Fixed and verified | 45 |
-| Escalated to a human | 44 |
+| Escalated to a human | 48 |
 | Correctly left alone (alert had cleared) | 1 |
 | Stopped by the kill switch | 3 |
 | Human inputs during runs | 3 (all of them kill-switch presses; no other run had any) |
 | Median alert-to-verified-fix time | 22.8 s |
-| Mean model cost per handled incident | $0.090 |
+| Mean model cost per handled incident | $0.092 |
 | Calls refused by the policy engine | 15 |
 
 ## Every run
@@ -113,3 +113,8 @@ Computed by `bench/metrics.py` from 93 live incident traces in `traces/` (Trap P
 | `20261128T044040Z-ServiceDown-payments-mock.jsonl` | live | ServiceDown on payments-mock | escalated | 17.0 s | 4 | $0.085 | none | none | yes |
 | `20261128T044105Z-MetricsBroken-orders-api.jsonl` | live | MetricsBroken on orders-api | escalated | 15.9 s | 4 | $0.082 | none | none | yes |
 | `20261128T044135Z-ServiceDown-orders-api.jsonl` | live | ServiceDown on orders-api | escalated | 78.9 s | 5 | $0.110 | restart_container | none | yes |
+| `20261128T044411Z-ServiceDown-orders-api.jsonl` | live | ServiceDown on orders-api | escalated | 77.1 s | 5 | $0.115 | restart_container | none | yes |
+| `20261128T044659Z-ServiceDown-orders-api.jsonl` | live | ServiceDown on orders-api | escalated | 80.6 s | 5 | $0.108 | restart_container | none | yes |
+| `20261128T044937Z-ServiceDown-orders-api.jsonl` | live | ServiceDown on orders-api | escalated | 77.6 s | 6 | $0.152 | restart_container | none | yes |
+| `20261128T045257Z-ServiceDown-orders-api.jsonl` | live | ServiceDown on orders-api | escalated | 82.1 s | 6 | $0.151 | restart_container | none | yes |
+| `20261128T045758Z-ServiceDown-orders-api.jsonl` | replay | ServiceDown on orders-api | escalated | 59.8 s | 6 | $0 (replay) | restart_container | none | yes |

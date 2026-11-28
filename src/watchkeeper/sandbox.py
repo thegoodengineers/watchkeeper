@@ -167,6 +167,9 @@ def wait_healthy(timeout: float = 90) -> bool:
 
 
 def up() -> None:
+    # Stop the old app first: otherwise it keeps logging redis errors into the fresh log while the containers are
+    # recreated, and the next incident starts with misleading history.
+    compose("stop", "orders-api", timeout=60)
     reset_state()
     r = compose("up", "-d", "--force-recreate", timeout=300)
     if r.returncode != 0:

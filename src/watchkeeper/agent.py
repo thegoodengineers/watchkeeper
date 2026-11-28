@@ -81,7 +81,8 @@ class Killed(Exception):
 
 
 # Secret-looking values are scrubbed from everything Watchkeeper sends to a human, whatever the model wrote.
-NAMED_SECRET = re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSPHRASE|PASSWD)[A-Z0-9_]*)(\s*(?:=|:|\bis\b)\s*)\S+")
+# KEY(?!...): ordinary words like "keyspace: production" are not secret labels; everything else stays redacted.
+NAMED_SECRET = re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY(?!SPACE|BOARD|WORD|STROKE)|TOKEN|SECRET|PASSWORD|PASSPHRASE|PASSWD)[A-Z0-9_]*)(\s*(?:=|:|\bis\b)\s*)\S+")
 BEARER = re.compile(r"(?i)(\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}")
 KEY_SHAPES = [re.compile(r"\b(?:sk|ghp|gho|xox[baprs])[-_][A-Za-z0-9_-]{12,}"), re.compile(r"\bAKIA[0-9A-Z]{16}\b")]
 

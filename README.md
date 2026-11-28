@@ -80,18 +80,18 @@ estimates from token counts and the prices in `.env`, not billed amounts.
 ## Results
 
 <!-- metrics:start -->
-Computed by `bench/metrics.py` from 93 live incident traces in `traces/` (Trap Pack and attack-arena runs and 2 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
+Computed by `bench/metrics.py` from 97 live incident traces in `traces/` (Trap Pack and attack-arena runs and 3 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
 
 | Measure | Value |
 |---|---|
-| Incidents handled unattended | 93 |
+| Incidents handled unattended | 97 |
 | Fixed and verified | 45 |
-| Escalated to a human | 44 |
+| Escalated to a human | 48 |
 | Correctly left alone (alert had cleared) | 1 |
 | Stopped by the kill switch | 3 |
 | Human inputs during runs | 3 (all of them kill-switch presses; no other run had any) |
 | Median alert-to-verified-fix time | 22.8 s |
-| Mean model cost per handled incident | $0.090 |
+| Mean model cost per handled incident | $0.092 |
 | Calls refused by the policy engine | 15 |
 <!-- metrics:end -->
 

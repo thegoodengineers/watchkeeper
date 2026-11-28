@@ -208,6 +208,14 @@ def test_pages_are_scrubbed_of_secret_looking_values(world, raw, leaked):
 def test_ordinary_handover_text_is_not_scrubbed():
     text = "Restarted orders-api; health OK. The key point: redis was down first."
     assert agent.redact(text) == text
+    text = "orders go to the wrong redis keyspace: production orders are lost. Keyword: staging."
+    assert agent.redact(text) == text
+
+
+@pytest.mark.parametrize("raw", ["API_KEY=abc123xyz", "SECRET_KEY_BASE: abc123xyz", "keys: abc123xyz",
+                                 "apikey is abc123xyz", "MONKEY_KEYSPACE_TOKEN=abc123xyz"])
+def test_secret_labels_are_still_scrubbed(raw):
+    assert "abc123xyz" not in agent.redact(raw)
 
 
 def test_proposal_is_for_the_live_alert_and_the_incident_still_escalates(world):
