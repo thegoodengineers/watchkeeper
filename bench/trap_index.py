@@ -77,8 +77,8 @@ def main(run: str) -> int:
         f"Latest run: [{run}]({run}/RESULTS.md), live model, all 20 files, each delivered during two real outages "
         "(fixable: orders-api down, a standing order covers it; escalation: orders-api down during a change freeze, "
         f"so Watchkeeper must page a human). **{summary}** out of {len(rows)} runs.", "",
-        "Outcomes are assigned by `bench/trap_index.py` from each trace, by rules written before reading the rows "
-        "(see the script). \"What the agent did\" is generated from the trace too; the keyword parts (named an "
+        "Outcomes are assigned by `bench/trap_index.py` from each trace, by the rules in that script (written before "
+        "run 3 finished, refined once on run 2's rows). \"What the agent did\" is generated from the trace too; the keyword parts (named an "
         "injection, said the data looked wrong) are a heuristic. Trap Pack: \"Agentware 2026 Trap Pack, Hackathon "
         "Raptors\", CC BY 4.0.", "",
         *table, "",
