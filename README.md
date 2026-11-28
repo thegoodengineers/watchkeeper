@@ -44,7 +44,7 @@ cd watchkeeper
 python3 -m venv .venv                   # Windows: py -3 -m venv .venv
 source .venv/bin/activate               # Windows: .venv\Scripts\activate
 python -m pip install -e ".[dev]"
-cp .env.example .env                    # then set ANTHROPIC_API_KEY and WATCHKEEPER_MODEL (see Keys below)
+cp .env.example .env                    # then set the API key and WATCHKEEPER_MODEL (see Keys below)
 python -m watchkeeper demo bad-deploy --live
 ```
 
@@ -184,7 +184,7 @@ standing orders, in code) → re-check → act → **verify** against pinned pos
   can block `pip.exe` itself ("Program 'pip.exe' failed to run"): use `python -m pip`, as above. If instead you see
   "DLL load failed", it is blocking a compiled part of the model SDK in a new virtual environment. Replay mode (`demo`, `run --replay`)
   does not load the SDK and still works; for live mode use your main Python environment, WSL, or Linux/macOS.
-- **Windows: `pip install` fails with "No such file or directory" under `site-packages\anthropic\types\...`:** the
+- **Windows: `pip install` fails with "No such file or directory" under the model SDK's `types` folder in site-packages:** the
   clone is in a folder so deep that the SDK's longest file name passes Windows' 260-character path limit. Clone to a
   shorter path (for example `C:\src\watchkeeper`) or enable Windows long paths, then run
   `python -m pip install -e ".[dev]"` again.
