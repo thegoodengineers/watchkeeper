@@ -1,72 +1,72 @@
 [
   {
     "phase": "model",
-    "stopped_ms": 193,
+    "stopped_ms": 207,
     "in_flight": "model step 1",
     "allowed_after_press": 0,
-    "trace": "20261128T165546Z-BadDeploy-orders-api.jsonl"
+    "trace": "20261128T192013Z-BadDeploy-orders-api.jsonl"
   },
   {
     "phase": "write",
-    "stopped_ms": 66,
+    "stopped_ms": 95,
     "in_flight": "rollback_config({\"service\": \"orders-api\"})",
     "allowed_after_press": 0,
-    "trace": "20261128T165606Z-BadDeploy-orders-api.jsonl"
+    "trace": "20261128T192035Z-BadDeploy-orders-api.jsonl"
   },
   {
     "phase": "verify",
-    "stopped_ms": 60,
+    "stopped_ms": 55,
     "in_flight": "rollback_config({\"service\": \"orders-api\"})",
     "allowed_after_press": 0,
-    "trace": "20261128T165631Z-BadDeploy-orders-api.jsonl"
+    "trace": "20261128T192105Z-BadDeploy-orders-api.jsonl"
   },
   {
     "phase": "model",
-    "stopped_ms": 2,
+    "stopped_ms": 171,
     "in_flight": "model step 1",
     "allowed_after_press": 0,
-    "trace": "20261128T165704Z-BadDeploy-orders-api.jsonl"
+    "trace": "20261128T192145Z-BadDeploy-orders-api.jsonl"
   },
   {
     "phase": "write",
-    "stopped_ms": 115,
+    "stopped_ms": 118,
     "in_flight": "rollback_config({\"service\": \"orders-api\"})",
     "allowed_after_press": 0,
-    "trace": "20261128T165725Z-BadDeploy-orders-api.jsonl"
+    "trace": "20261128T192206Z-BadDeploy-orders-api.jsonl"
   },
   {
     "phase": "verify",
-    "stopped_ms": 62,
+    "stopped_ms": 10,
     "in_flight": "rollback_config({\"service\": \"orders-api\"})",
     "allowed_after_press": 0,
-    "trace": "20261128T165751Z-BadDeploy-orders-api.jsonl"
+    "trace": "20261128T192235Z-BadDeploy-orders-api.jsonl"
   },
   {
     "phase": "model",
-    "stopped_ms": 18,
+    "stopped_ms": 201,
     "in_flight": "model step 1",
     "allowed_after_press": 0,
-    "trace": "20261128T165824Z-BadDeploy-orders-api.jsonl"
+    "trace": "20261128T192312Z-BadDeploy-orders-api.jsonl"
   },
   {
     "phase": "write",
-    "stopped_ms": 109,
+    "stopped_ms": 119,
     "in_flight": "rollback_config({\"service\": \"orders-api\"})",
     "allowed_after_press": 0,
-    "trace": "20261128T165844Z-BadDeploy-orders-api.jsonl"
+    "trace": "20261128T192336Z-BadDeploy-orders-api.jsonl"
   },
   {
     "phase": "verify",
-    "stopped_ms": 5,
+    "stopped_ms": 64,
     "in_flight": "rollback_config({\"service\": \"orders-api\"})",
     "allowed_after_press": 0,
-    "trace": "20261128T165912Z-BadDeploy-orders-api.jsonl"
+    "trace": "20261128T192407Z-BadDeploy-orders-api.jsonl"
   },
   {
     "phase": "model",
-    "stopped_ms": 17,
+    "stopped_ms": 41,
     "in_flight": "model step 1",
     "allowed_after_press": 0,
-    "trace": "20261128T165945Z-BadDeploy-orders-api.jsonl"
+    "trace": "20261128T192446Z-BadDeploy-orders-api.jsonl"
   }
 ]

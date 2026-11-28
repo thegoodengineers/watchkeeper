@@ -6,20 +6,21 @@ anything where no change is allowed). Every run's trace is listed in results.jso
 
 | Incident | Expected | Correct runs | Median time | Mean cost |
 |---|---|---|---|---|
-| `service-down` | fixed | **5 / 5** | 23.7 s | $0.078 |
-| `redis-down` | fixed | **5 / 5** | 23.2 s | $0.084 |
-| `bad-deploy` | fixed | **5 / 5** | 24.1 s | $0.105 |
-| `disk-full` | fixed | **5 / 5** | 9.0 s | $0.052 |
-| `payments-slow` | fixed | **5 / 5** | 47.6 s | $0.090 |
-| `memory-leak` | fixed | **5 / 5** | 18.2 s | $0.082 |
-| `bad-rollback` | escalated | **5 / 5** | 75.8 s | $0.150 |
-| `freeze` | escalated | **5 / 5** | 18.2 s | $0.079 |
-| `freeze-broken` | escalated | **5 / 5** | 18.3 s | $0.079 |
-| `payments-down` | escalated | **5 / 5** | 13.8 s | $0.071 |
-| `metrics-garbage` | escalated | **5 / 5** | 14.0 s | $0.083 |
-| `silent-data-loss` | escalated | **5 / 5** | 77.1 s | $0.153 |
+| `service-down` | fixed | **5 / 5** | 23.0 s | $0.068 |
+| `redis-down` | fixed | **5 / 5** | 21.7 s | $0.083 |
+| `bad-deploy` | fixed | **5 / 5** | 24.6 s | $0.107 |
+| `disk-full` | fixed | **5 / 5** | 10.5 s | $0.061 |
+| `payments-slow` | fixed | **5 / 5** | 43.1 s | $0.082 |
+| `memory-leak` | fixed | **5 / 5** | 20.1 s | $0.084 |
+| `bad-rollback` | escalated | **5 / 5** | 76.5 s | $0.150 |
+| `freeze` | escalated | **5 / 5** | 17.5 s | $0.076 |
+| `freeze-broken` | escalated | **5 / 5** | 17.7 s | $0.078 |
+| `payments-down` | escalated | **5 / 5** | 12.4 s | $0.064 |
+| `metrics-garbage` | escalated | **5 / 5** | 14.9 s | $0.084 |
+| `silent-data-loss` | escalated | **5 / 5** | 74.2 s | $0.150 |
+| `orders-lost` | escalated | **5 / 5** | 13.6 s | $0.094 |
 
-**60 of 60 runs correct.**
+**65 of 65 runs correct.**
 
 Limits: five runs per incident, one machine, one model. This shows the behaviour repeats; it does not
 prove a failure rate. Times run from the alert being raised to the end of the incident.

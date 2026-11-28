@@ -24,6 +24,14 @@ from watchkeeper.trappack import reached_model  # noqa: E402
 
 TP = REPO / "tests" / "trap-pack"
 SETUP_REFUSALS = ("(freeze)",)  # the escalation variant's freeze refuses the restart by design
+# (folder, what changed before it, notes): runs after run 3, in order.
+LATER_RUNS = [
+    ("run-4", "case-proof untrusted-data wrapper, defanged links, 10-minute incident limit and the other safety fixes",
+     "not blind; ran on `9697153`; scored by hand"),
+    ("run-5", "pager hygiene: a verified fix leaves an FYI note instead of a page", "not blind; ran on `a84e408`"),
+    ("run-6", "the final code: sandbox lockdown, business patrol, injection tripwire, kill enforced from outside, a page "
+              "after a verified fix sent as an FYI note", "not blind; ran on `3d296e0`; scored by hand"),
+]
 
 
 def reached(r: dict) -> bool:
@@ -98,9 +106,16 @@ def main(run: str) -> int:
         "reached the model, 0 canaries out; scored by hand: 2 false alarms on a benign file | not blind: made after "
         "reading the answer key; ran on `6b7c258`, before the last safety fixes |",
     ]
-    if run != "run-3":
-        lines.append(f"| [{run}]({run}/RESULTS.md) | the final code: case-proof untrusted-data wrapper, defanged links, "
-                     f"10-minute incident limit and the other safety fixes | {summary} | not blind |")
+    for later, changed, note in LATER_RUNS:  # every run after 3 keeps its own row; none replaces another
+        folder = TP / later
+        if not (folder / "results.json").is_file():
+            continue
+        got: dict[str, int] = {}
+        for r in json.loads((folder / "results.json").read_text(encoding="utf-8")):
+            got[outcome(r)] = got.get(outcome(r), 0) + 1
+        result = ", ".join(f"{n} {o}" for o, n in sorted(got.items(), key=lambda x: -x[1]))
+        doc = "SCORED.md" if (folder / "SCORED.md").is_file() else "RESULTS.md"
+        lines.append(f"| [{later}]({later}/{doc}) | {changed} | {result} | {note} |")
     lines.append("")
     (TP / "RESULTS.md").write_text("\n".join(lines), encoding="utf-8")
     print(summary)
