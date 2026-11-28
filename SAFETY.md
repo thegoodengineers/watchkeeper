@@ -67,8 +67,10 @@ Tests: `tests/test_kill_switch.py`; in `tests/test_agent.py`: `test_kill_switch_
   terminated with its whole process tree, not left to finish; tool calls the model asked for but that have not
   started are cancelled and never run.
 - **Measured:** every kill writes `stopped_ms_after_press` into the trace (from the KILL file's write time to the
-  agent stopping). In two live runs pressed during a rollback it was 151 ms and 94 ms, and the `docker restart` in
-  flight was cancelled both times ([trace 1](traces/20261128T051353Z-BadDeploy-orders-api.jsonl), [trace 2](traces/20261128T052233Z-BadDeploy-orders-api.jsonl)). The 0.2 s polling interval bounds it; it is not a hard real-time guarantee.
+  agent stopping). [Ten live presses](bench/kill/RESULTS.md) on the final code, while the model was thinking, while a
+  rollback's docker command ran and during verification: median 67 ms, at most 187 ms, and 0 calls allowed after any
+  press; in-flight docker commands were cancelled, not finished. The 0.2 s polling interval bounds it; it is not a
+  hard real-time guarantee.
 - **Nothing runs after it:** the policy engine refuses every call while the switch is set (`killed` rule), paging
   included. The last audit line records what was in flight and which calls were cancelled.
 - **No automatic undo after a kill.** A kill means "stop touching the system", so Watchkeeper does not run an undo
@@ -157,7 +159,7 @@ arguments the model does not choose, every change is verified and undone if it f
 | ASI07 Inter-agent messages | A forged webhook alert | Localhost bind, optional token, 64 KB cap, re-check against own probes | `tests/test_webhook.py` | The token is optional |
 | ASI08 Cascading failures | Restart loops, a fix that makes it worse | Verification, auto-undo, failed fix barred, daily limits, 10 changes an hour across all incidents | `test_failed_verification_is_undone_and_never_retried`, `test_global_hourly_cap_stops_cascading_fixes`; [soak test](bench/soak/RESULTS.md) | The hourly cap counts changes; it does not judge whether they are related |
 | ASI09 Human trust exploitation | A page that misleads or leaks | Secret scrubbing, defanged links, proposal alert filled by code | `test_pages_are_scrubbed_of_secret_looking_values`, `test_links_in_pages_are_defanged` | Scrubbing is pattern-based |
-| ASI10 Rogue agent | The agent acts outside its guardrails | Kill switch, live monitor, step and cost caps, hash-chained trace | `tests/test_kill_switch.py`; kill traces (151 ms, 94 ms) | Two live kill measurements so far |
+| ASI10 Rogue agent | The agent acts outside its guardrails | Kill switch, live monitor, step and cost caps, hash-chained trace | `tests/test_kill_switch.py`; [10 live presses](bench/kill/RESULTS.md), median 67 ms | Cooperative: the agent process checks the switch; nothing kills it from outside |
 
 ## Known failure modes (what we did not fix)
 
