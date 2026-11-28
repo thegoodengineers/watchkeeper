@@ -79,6 +79,13 @@ def unregister_agent() -> None:
         pass
 
 
+def _zombie(pid: int) -> bool:
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] == "Z"
+    except (OSError, IndexError):
+        return False
+
+
 def _wait_exit(pid: int, timeout: float) -> bool:
     """True once process `pid` has exited (or never existed), False if it is still running after `timeout` s."""
     if os.name == "nt":
@@ -99,6 +106,9 @@ def _wait_exit(pid: int, timeout: float) -> bool:
             return True
         except PermissionError:
             pass
+        else:
+            if _zombie(pid):  # exited, but its parent has not collected it yet: it runs nothing
+                return True
         if time.monotonic() >= deadline:
             return False
         time.sleep(0.05)
