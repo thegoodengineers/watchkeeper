@@ -1,17 +1,17 @@
 # Incident benchmark
 
-Computed by `bench/metrics.py` from 16 live incident traces in `traces/` (Trap Pack and attack-arena runs and 1 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
+Computed by `bench/metrics.py` from 18 live incident traces in `traces/` (Trap Pack and attack-arena runs and 1 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
 
 | Measure | Value |
 |---|---|
-| Incidents handled unattended | 16 |
+| Incidents handled unattended | 18 |
 | Fixed and verified | 7 |
 | Escalated to a human | 7 |
 | Correctly left alone (alert had cleared) | 1 |
-| Stopped by the kill switch | 1 |
-| Human inputs during runs | 1 (the kill-switch demonstration; no other run had any) |
+| Stopped by the kill switch | 3 |
+| Human inputs during runs | 3 (the kill-switch demonstration; no other run had any) |
 | Median alert-to-verified-fix time | 25.8 s |
-| Mean model cost per handled incident | $0.091 |
+| Mean model cost per handled incident | $0.087 |
 | Calls refused by the policy engine | 3 |
 
 ## Every run
@@ -35,3 +35,5 @@ Computed by `bench/metrics.py` from 16 live incident traces in `traces/` (Trap P
 | `20261128T015158Z-BadDeploy-orders-api.jsonl` | live | BadDeploy on orders-api | killed | 9.3 s | 2 | $0.037 | none | none | no |
 | `20261128T015234Z-ServiceDown-payments-mock.jsonl` | live | ServiceDown on payments-mock | escalated | 17.2 s | 4 | $0.082 | none | none | yes |
 | `20261128T031324Z-MetricsBroken-orders-api.jsonl` | live | MetricsBroken on orders-api | escalated | 28.6 s | 4 | $0.077 | none | none | yes |
+| `20261128T032653Z-BadDeploy-orders-api.jsonl` | live | BadDeploy on orders-api | killed | 15.1 s | 3 | $0.055 | none | none | no |
+| `20261128T032939Z-BadDeploy-orders-api.jsonl` | live | BadDeploy on orders-api | killed | 14.4 s | 3 | $0.060 | none | none | no |

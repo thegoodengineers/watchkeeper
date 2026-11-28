@@ -69,10 +69,16 @@ def frame_backgrounds(specs: dict[str, tuple[str, str]]) -> dict[str, Path]:
     return out
 
 
-def footage(bg: Path, clip: Path, start: float, seconds: float, speed: float, audio: Path, out: Path) -> Path:
+HOLD = 2.5  # seconds the final state (FIXED / ESCALATED / KILLED) stays on screen at the end of a footage scene
+
+
+def footage(bg: Path, clip: Path, start: float, end: float, seconds: float, speed: float, hold: float, audio: Path,
+            out: Path) -> Path:
+    """Play clip[start:end] at `speed`, then hold its last frame for `hold` seconds, inside the logbook frame."""
     x, y, w, h = WINDOW
     fit = f"scale={w - 20}:{h - 20}:force_original_aspect_ratio=decrease"
-    filt = (f"[1:v]trim=start={start:.2f},setpts=(PTS-STARTPTS)/{speed:.3f},{fit}[v];"
+    filt = (f"[1:v]trim=start={start:.2f}:end={end:.2f},setpts=(PTS-STARTPTS)/{speed:.3f},"
+            f"tpad=stop_mode=clone:stop_duration={hold + 1:.2f},{fit}[v];"
             f"[0:v][v]overlay=x={x}+({w}-overlay_w)/2:y={y}+({h}-overlay_h)/2:shortest=0,format=yuv420p[o]")
     run(["ffmpeg", "-y", "-loop", "1", "-framerate", str(FPS), "-i", str(bg), "-i", str(clip), "-i", str(audio),
          "-filter_complex", filt, "-map", "[o]", "-map", "2:a", "-t", f"{seconds:.2f}", "-r", str(FPS),
@@ -118,14 +124,16 @@ def main() -> int:
         c = clips[key]
         if i == 5:  # the trigger: from the command to the alert (skip the first frames, before the sandbox reset)
             start = min(1.5, max(c["incident_at"] - 1.0, 0.0))
-            span = max(c["incident_at"] - start, 1.0)
-        else:
-            start, span = c["incident_at"], c["end_at"] - c["incident_at"] + 2.0
-        plan[i] = (key, start, max(1.0, span / d(i)))
+            end, hold = c["incident_at"] + 0.5, 0.0
+        else:  # the incident to its end, then hold the end state so the result can be read
+            start, end, hold = c["incident_at"], c["end_at"] + 0.6, HOLD
+            if key == "kill":  # the moments before the kill, in real time rather than the whole run sped up
+                start = max(c["incident_at"], end - (d(i) - hold))
+        plan[i] = (key, start, end, hold, max(1.0, (end - start) / max(d(i) - hold, 1.0)))
     bgs = frame_backgrounds({
         str(i): (shots[i][1], f"traces/{clips[key]['incident']}.jsonl  ·  "
                               + ("real time" if speed < 1.05 else f"shown at {speed:.1f}x speed"))
-        for i, (key, start, speed) in plan.items()
+        for i, (key, start, end, hold, speed) in plan.items()
     })
 
     seg = OUT / "segments"
@@ -137,8 +145,8 @@ def main() -> int:
         if scene:
             parts.append(animated(OUT / "scenes" / f"{scene}.mp4", lengths[scene], v(i), out))
             continue
-        key, start, speed = plan[i]
-        parts.append(footage(bgs[str(i)], OUT / clips[key]["file"], start, d(i), speed, v(i), out))
+        key, start, end, hold, speed = plan[i]
+        parts.append(footage(bgs[str(i)], OUT / clips[key]["file"], start, end, d(i), speed, hold, v(i), out))
         print(f"scene {i}: {key} at {speed:.2f}x", flush=True)
 
     listing = seg / "list.txt"

@@ -20,6 +20,6 @@ When a fix doesn't work, here because the saved good config was stale too, Watch
 
 And when the right fix isn't in its orders, it doesn't improvise. It proposes the fix and pages a human, and one human approval turns it into a standing order for next time.
 
-One command stops everything, mid-run. Pending calls are cancelled, not finished, and nothing runs again until a human re-arms it.
+One command stops everything, mid-run. Here it lands in the middle of a rollback: the command is terminated, not finished, and nothing runs again until a human re-arms it.
 
 Every number here comes from the committed traces. Clone it and run one command; replay mode needs no key. Watchkeeper. Build an agent you can walk away from.
