@@ -71,6 +71,9 @@ when the incident (3 changes) or 24-hour budget is used up. Details and tests: [
 
 Models used: claude-opus-5-5 (Anthropic API) for diagnosis and planning; set with WATCHKEEPER_MODEL in .env, any compatible model works.
 
+"Compatible" here means a model served by the same Messages API that supports adaptive thinking and the `effort`
+setting; for one without the server-side refusal fallback, set `WATCHKEEPER_FALLBACKS=off`.
+
 Reasoning effort `high` (`WATCHKEEPER_EFFORT`), with the provider's server-side fallback on refusals enabled
 (`WATCHKEEPER_FALLBACKS`). Prices for the cost meter come from `.env` and default to $4 / $20 per million input /
 output tokens.

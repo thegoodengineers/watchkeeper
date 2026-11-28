@@ -16,7 +16,8 @@ Tests: `tests/test_policy.py` (run `python -m pytest`).
 - **Exact arguments only.** Every tool takes a fixed set of named arguments with fixed types; resources must match
   an allowlisted name exactly, so `"orders-api; rm -rf /"` is just a name that is not on the list.
 - **The agent cannot change its own rules.** The rule files are pinned by sha256 in `policy/PINNED.sha256`;
-  Watchkeeper refuses to start if they differ (`python -m watchkeeper check-policy`). Only a human re-pins
+  Watchkeeper checks the pins when it loads the rules (at start, and for every `demo` incident) and refuses to run
+  if they differ (`python -m watchkeeper check-policy`); every trace records the pins it ran under. Only a human re-pins
   (`python -m watchkeeper pin-policy`) and commits, so every change shows in git history.
 - **Standing orders are the human's confirmation in advance.** A config rollback is an overwrite, so it is only
   allowed for the alert listed in the orders, to the recorded last-known-good version (the tool takes no version
@@ -89,6 +90,13 @@ Code: `src/watchkeeper/verify.py`, `policy/postconditions.toml`, `src/watchkeepe
   does make still has to pass the policy engine.
 
 ## Known failure modes (what we did not fix)
+
+- **Only rollbacks and flag changes can be undone.** A restart has nothing to undo and rotated-log cleanup is not
+  reversible; that is why the cleanup is limited to `app.log.N` files in one path.
+- **Reasoning summaries are summaries.** The `thinking` field in traces is a short machine-made summary of the
+  model's reasoning, not its literal words, and is sometimes oddly phrased.
+- **Times exclude detection.** "Alert to verified fix" starts when the watcher raises the alert, not when the fault
+  began; the watcher polls every 5 seconds.
 
 - **Scrubbing is pattern-based.** Pages are scrubbed of values that look like secrets (`NAME_KEY=...`, bearer
   tokens, common key shapes). A secret with no label and no known shape would pass through. The first line of

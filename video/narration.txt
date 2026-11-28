@@ -4,7 +4,7 @@ AI agents can already fix outages. One also deleted a production database, durin
 
 This is Watchkeeper. An on-call agent you can walk away from.
 
-You write its standing orders: which alert, which fix, on which service, and how often. They're pinned by hash and checked in code before every action. There's no shell, no database tool and no delete. For anything else, it changes nothing and wakes a human.
+You write its standing orders: which alert, which fix, on which service, and how often. They're pinned by hash, and every action is checked against them in code. There's no shell, no database tool and no delete. For anything else, it changes nothing and wakes a human.
 
 Here's a real run. We push a broken config to the orders service, and nobody touches the keyboard.
 
