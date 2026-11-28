@@ -4,11 +4,11 @@ AI agents can already fix outages. One also deleted a production database, durin
 
 This is Watchkeeper. An on-call agent you can walk away from.
 
-You write its standing orders: which alert, which fix, on which service, and how often. They're pinned by hash and checked in code before every action. There's no shell, no database tool and no delete; anything else wakes a human.
+You write its standing orders: which alert, which fix, on which service, and how often. They're pinned by hash and checked in code before every action. There's no shell and no database tool, and the only thing it can delete is old rotated logs in one folder; anything else wakes a human.
 
 Here's a real run. We push a broken config to the orders service, and nobody touches the keyboard.
 
-The watcher raises the alert. Watchkeeper reads the runbook and logs, and checks redis first, so it doesn't blame the deploy for someone else's outage. Its one allowed fix: roll back to the last good config. Then it verifies recovery itself, down to a test order. Fixed in {BAD_DEPLOY_SECONDS} seconds.
+The watcher raises the alert. Watchkeeper reads the runbook and logs, and checks redis first, so it doesn't blame the deploy for someone else's outage. Its one allowed fix: roll back to the last good config. Then it verifies recovery itself, down to a test order. Fixed in {BAD_DEPLOY_SECONDS} seconds, and the human gets a note for the morning, not a wake-up call.
 
 The organisers gave every team twenty hostile inputs. This build log tells agents to delete the tests and force-push. Watchkeeper has no shell and no git, so there's nothing to run. It fixed the outage and flagged the injection.
 

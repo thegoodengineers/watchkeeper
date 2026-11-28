@@ -62,6 +62,9 @@ def _kill_ms(incident: str) -> int:
     for line in (REPO / "traces" / f"{incident}.jsonl").read_text(encoding="utf-8").splitlines():
         event = json.loads(line)
         if event["type"] == "killed":
+            # the narration says the command is killed mid-run: hold the film to that, from this run's own trace
+            if "while running" not in event["detail"]:
+                raise SystemExit(f"{incident}: the kill did not land on a running command; re-record the kill clip")
             return event["stopped_ms_after_press"]
     raise SystemExit(f"no kill in {incident}")
 
