@@ -21,6 +21,9 @@ jobs:
       - name: Policy files match their pins
         run: python -m watchkeeper check-policy
 
+      - name: Guardrails do what SAFETY.md promises (forbidden calls against the pinned policy)
+        run: python -m watchkeeper selfcheck
+
       - name: Audit traces are intact (hash chain)
         run: python -m watchkeeper verify-trace
 
