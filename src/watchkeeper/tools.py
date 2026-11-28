@@ -124,7 +124,8 @@ def page_human(message: str) -> dict:
     url = os.environ.get("WATCHKEEPER_PAGER_WEBHOOK", "").strip()
     if url:
         if "hooks.slack.com" in url:
-            body, ctype = json.dumps({"text": message}).encode(), "application/json"
+            body = json.dumps({"text": message, "unfurl_links": False, "unfurl_media": False}).encode()
+            ctype = "application/json"
         else:
             body, ctype = message.encode(), "text/plain; charset=utf-8"
         req = urllib.request.Request(url, data=body, headers={"Content-Type": ctype, "Title": "Watchkeeper"})

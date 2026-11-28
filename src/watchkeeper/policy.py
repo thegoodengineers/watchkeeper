@@ -139,8 +139,10 @@ def decide(policy: Policy, ctx: Context, tool: object, args: object) -> Decision
         return _decide_read(policy, tool, args)
     if tier == "escalate":
         if tool == "propose_fix":
-            if args["action"] not in WRITE_TOOLS or not 0 < len(args["resource"]) <= 100:
-                return _deny(tier, "bad_proposal", f"action must be one of {sorted(WRITE_TOOLS)}; resource 1-100 chars.")
+            known = policy.read_services | {r for o in policy.orders for r in o.resources}
+            if args["action"] not in WRITE_TOOLS or args["resource"] not in known:
+                return _deny(tier, "bad_proposal",
+                             f"action must be one of {sorted(WRITE_TOOLS)}; resource one of {sorted(known)}.")
             if not 0 < len(args["reason"]) <= policy.max_message_chars:
                 return _deny(tier, "bad_proposal", f"reason must be 1 to {policy.max_message_chars} characters.")
             return _allow(tier, "propose", "Proposing a fix only writes it down for a human; it changes nothing.")
