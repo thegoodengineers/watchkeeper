@@ -98,7 +98,11 @@ def main() -> int:
 
     anim = {"watch": 1, "question": 2, "title": 3, "orders": 4, "numbers": 8, "dawn": 12}
     lengths = {k: d(i, k) for k, i in anim.items()}
-    render_scenes.render(lengths)
+    # re-render only scenes whose length changed (rendering is the slow part)
+    stale = {k: v for k, v in lengths.items() if not (OUT / "scenes" / f"{k}.mp4").is_file()
+             or abs(duration(OUT / "scenes" / f"{k}.mp4") - v) > 0.05 or "--fresh" in sys.argv}
+    if stale:
+        render_scenes.render(stale)
 
     ask_key = "ask-once" if "ask-once" in clips else "ask-proposal"
     shots = {  # narration index -> (clip key, label)
@@ -112,8 +116,9 @@ def main() -> int:
     plan = {}
     for i, (key, label) in shots.items():
         c = clips[key]
-        if i == 5:  # the trigger: from the command being typed to the alert
-            start, span = 0.0, max(c["incident_at"], 1.0)
+        if i == 5:  # the trigger: from the command to the alert (skip the first frames, before the sandbox reset)
+            start = min(1.5, max(c["incident_at"] - 1.0, 0.0))
+            span = max(c["incident_at"] - start, 1.0)
         else:
             start, span = c["incident_at"], c["end_at"] - c["incident_at"] + 2.0
         plan[i] = (key, start, max(1.0, span / d(i)))
@@ -138,8 +143,11 @@ def main() -> int:
 
     listing = seg / "list.txt"
     listing.write_text("".join(f"file '{p.name}'\n" for p in parts), encoding="utf-8")
-    final = OUT / "watchkeeper-demo.mp4"
-    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(final)])
+    joined = OUT / "joined.mp4"
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(joined)])
+    final = OUT / "watchkeeper-demo.mp4"  # narration loudness normalised for online video (-16 LUFS)
+    run(["ffmpeg", "-y", "-i", str(joined), "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+         "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(final)])
     total = duration(final)
     print(f"{final}: {total:.1f} s")
     return 0 if total <= 180 else 1
