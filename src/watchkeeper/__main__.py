@@ -103,12 +103,12 @@ def main(argv: list[str] | None = None) -> int:
 
         return monitor.run()
 
-    from watchkeeper import agent, sandbox, watcher  # Docker is only needed from here on
+    from watchkeeper import agent, sandbox, watcher, webhook  # Docker is only needed from here on
 
     agent_command = args.command in ("run", "serve", "demo", "trap-pack")
-    if agent_command:  # so `kill` can stop this process from outside if it does not stop by itself
-        sandbox.register_agent()
     try:
+        if agent_command:  # so `kill` can stop this process from outside, and a second agent cannot start
+            sandbox.register_agent()
         if args.command == "up":
             sandbox.up()
             print("sandbox up: orders-api healthy on http://127.0.0.1:18080")
@@ -134,7 +134,6 @@ def main(argv: list[str] | None = None) -> int:
 
             agent.watch(lambda: LLM(replay_from=args.replay), once=args.once)
         elif args.command == "serve":
-            from watchkeeper import webhook
             from watchkeeper.llm import LLM
 
             if agent.killed():
@@ -156,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
             variants = (args.variant,) if args.variant else ("fixable", "escalation")
             rows = trappack.run(args.dir, args.only, args.out, variants)
             print(f"{len(rows)} runs; results in {args.out / 'RESULTS.md'}")
-    except sandbox.SandboxError as exc:
+    except (sandbox.SandboxError, webhook.Refused) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

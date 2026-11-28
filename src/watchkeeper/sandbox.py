@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -56,7 +57,17 @@ PID_FILE = STATE / "watchkeeper.pid"  # the running agent process (run, serve or
 
 
 def register_agent() -> None:
+    """Record this process for the kill switch, and refuse to start a second Watchkeeper on the same sandbox (two
+    agents handling one incident would race each other's fixes)."""
     PID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        other = int(PID_FILE.read_text().strip())
+    except (OSError, ValueError):
+        other = None
+    if other and other != os.getpid() and not _wait_exit(other, 0):
+        raise SandboxError(f"another Watchkeeper (pid {other}) is already running on this sandbox. Stop it first "
+                           f"(`python -m watchkeeper kill`), or delete {PID_FILE.name} in sandbox/state if that "
+                           "process is not Watchkeeper.")
     PID_FILE.write_text(str(os.getpid()))
 
 
@@ -131,10 +142,20 @@ def _kill_tree(proc: subprocess.Popen) -> None:
         pass  # a process that will not die must not hang the kill path; the audit line says what is known
 
 
+SECRET_ENV = re.compile(r"API_KEY|TOKEN|SECRET|PASSWORD|WEBHOOK", re.IGNORECASE)
+
+
+def child_env() -> dict[str, str]:
+    """The environment for docker commands, without the model key, the webhook token or the pager URL: docker does
+    not need them, so a compromised container image or compose plugin never sees them."""
+    return {k: v for k, v in os.environ.items() if not SECRET_ENV.search(k)}
+
+
 def run_cancellable(cmd: list[str], timeout: float, cancellable: bool) -> subprocess.CompletedProcess:
     """Run a command; if `cancellable` and the kill switch is pressed, terminate it at once instead of finishing."""
     extra = {} if os.name == "nt" else {"start_new_session": True}  # own process group, so the whole tree can go
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", **extra)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace",
+                            env=child_env(), **extra)
     deadline = time.monotonic() + timeout
     while True:
         try:

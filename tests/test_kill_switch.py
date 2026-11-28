@@ -88,3 +88,34 @@ def test_an_agent_that_does_not_stop_is_terminated_from_outside(tmp_path, monkey
 def test_no_registered_agent_is_reported_plainly(tmp_path, monkeypatch):
     monkeypatch.setattr(sandbox, "PID_FILE", tmp_path / "watchkeeper.pid")
     assert "no running Watchkeeper process" in sandbox.stop_agent(grace=0.1)
+
+
+def test_a_second_watchkeeper_refuses_to_start(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+
+    from watchkeeper import sandbox
+
+    monkeypatch.setattr(sandbox, "PID_FILE", tmp_path / "watchkeeper.pid")
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        sandbox.PID_FILE.write_text(str(other.pid))
+        with pytest.raises(sandbox.SandboxError, match="already running"):
+            sandbox.register_agent()
+    finally:
+        other.kill()
+        other.wait()
+    sandbox.register_agent()  # the other one has exited: a stale pid file does not block
+    assert sandbox.PID_FILE.read_text() == str(__import__("os").getpid())
+    sandbox.unregister_agent()
+
+
+def test_docker_commands_never_see_the_keys(monkeypatch):
+    from watchkeeper import sandbox
+
+    monkeypatch.setenv("MODEL_PROVIDER_API_KEY", "k")
+    monkeypatch.setenv("WATCHKEEPER_WEBHOOK_TOKEN", "t")
+    monkeypatch.setenv("WATCHKEEPER_PAGER_WEBHOOK", "https://ntfy.example/x")
+    env = sandbox.child_env()
+    assert not any(k in env for k in ("MODEL_PROVIDER_API_KEY", "WATCHKEEPER_WEBHOOK_TOKEN", "WATCHKEEPER_PAGER_WEBHOOK"))
+    assert "PATH" in env or "Path" in env

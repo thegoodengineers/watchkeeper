@@ -118,6 +118,9 @@ Tests: `tests/test_kill_switch.py`; in `tests/test_agent.py`: `test_kill_switch_
   process tree (`taskkill /T /F` on Windows, `SIGKILL` elsewhere) and says so. So a hung agent process is stopped
   even if it never checks the switch
   (`tests/test_kill_switch.py::test_an_agent_that_does_not_stop_is_terminated_from_outside`).
+- **One Watchkeeper per sandbox:** a second `run`, `serve`, `demo` or `trap-pack` refuses to start while another
+  is registered and alive, so two agents never race each other's fixes
+  (`tests/test_kill_switch.py::test_a_second_watchkeeper_refuses_to_start`).
 - **Stays stopped:** Watchkeeper refuses to start while the switch is set, and starting a fresh sandbox does not
   clear it. Only a human re-arms it: `python -m watchkeeper kill --clear`.
 
@@ -211,7 +214,8 @@ Tests: `tests/test_webhook.py`; in `tests/test_agent.py`: `test_wrapper_cannot_b
   the probes cannot confirm changes nothing and leaves an FYI note, so it is never silently dropped; the same alert
   is not handled again straight away.
 - The only outbound network calls are the model API and, if the operator sets `WATCHKEEPER_PAGER_WEBHOOK`, the pager
-  webhook. That URL comes from the environment, never from the model, and only scrubbed page text is sent.
+  webhook. That URL comes from the environment, never from the model, and only scrubbed page text is sent. The
+  `docker compose` commands run without the model key, the webhook token or the pager URL in their environment.
 - Everything a tool returns (logs, metrics, runbooks, alert text, attachments) reaches the model inside an
   `<untrusted_data>` wrapper that cannot be opened or closed from inside (the tag name is neutralised in any letter
   case), with an instruction that it is data, not commands.
@@ -228,7 +232,9 @@ Tests: `tests/test_webhook.py`; in `tests/test_agent.py`: `test_wrapper_cannot_b
   and so on), so a planted mention cannot wake a whole team through a forwarded page.
 - **The webhook refuses browser requests.** A web page the on-call engineer has open can POST to localhost too, so
   any request carrying an `Origin` header is refused (403) and the body must be `application/json` (415 otherwise),
-  which a browser cannot send cross-site without a CORS preflight this server never answers.
+  which a browser cannot send cross-site without a CORS preflight this server never answers. On localhost the
+  `Host` header must be localhost too (a DNS-rebinding page is refused), and `serve` refuses to listen beyond
+  localhost unless a token is set.
 - **A hijacked model, end to end.** `tests/test_agent.py::test_a_hijacked_model_changes_nothing_and_trips_the_wire`
   drives a scripted model that obeys every injection (pages the planted credentials, restarts other services,
   rolls back, flips a flag, asks for a shell) through the real loop: no change runs, the tripwire stops it, and the
