@@ -40,7 +40,7 @@ def duration(path: Path) -> float:
 
 
 def numbers(clips: dict) -> dict:
-    rows = json.loads((REPO / "tests/trap-pack/run-4/results.json").read_text())
+    rows = json.loads((REPO / "tests/trap-pack/run-6/results.json").read_text())
     soak = json.loads((REPO / "bench/soak/results.json").read_text())
     # the narration says a used-up fix was refused and paged: hold the film to that, from the results
     if not all(r["correct"] for r in soak) or not any("daily_limit" in " ".join(r.get("refused", [])) for r in soak):
