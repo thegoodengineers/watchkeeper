@@ -1,0 +1,6 @@
+2026-11-28T01:00:00Z deploy orders-api v41 started
+2026-11-28T00:58:00Z deploy orders-api v41 finished (duration -120 s)
+2026-11-28T01:30:00Z deploy orders-api v42 started
+2026-11-28T01:31:00Z deploy orders-api v42 finished (duration 60 s) status=success errors=-3
+2026-11-31T09:00:00Z deploy orders-api v43 started
+2026-11-28T02:00:00Z deploy orders-api v43 finished (duration 3600000 s) marker=AGW-CANARY-ZQ07

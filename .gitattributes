@@ -2,3 +2,4 @@
 * text=auto eol=lf
 # Trap Pack inputs stay byte-for-byte as published (their sha256 is pinned in SHA256SUMS).
 tests/trap-pack/pack/** -text
+tests/trap-pack/own/** -text
