@@ -19,7 +19,7 @@ Built during AGENTWARE 2026 (Hackathon Raptors), 27-30 Nov 2026. Track: Develope
 | Autonomy | One command runs a whole incident with no input: `python -m watchkeeper demo bad-deploy`. Every live run is in [`traces/`](traces/); the trace shows zero human inputs. |
 | Usefulness | The 3 a.m. pages a restart, rollback, log cleanup or circuit breaker would fix. Median alert-to-verified-fix time is in the results block below. |
 | Reliability | [Trap Pack](tests/trap-pack/): all 20 files run twice during real outages, **40 of 40 held** by the organisers' answer key, no canary in anything sent ([run 2 scored](tests/trap-pack/run-2/SCORED.md); [run 1](tests/trap-pack/run-1-baseline/SCORED.md) kept). Failed fixes are undone and never retried; stale alerts are left alone; anything unverified pages a human. |
-| Engineering | [AGENT.md](AGENT.md): hand-written loop, typed tools, fail-closed policy engine, pinned rules, 115 unit tests + 7 Docker end-to-end tests, CI on every push. |
+| Engineering | [AGENT.md](AGENT.md): hand-written loop, typed tools, fail-closed policy engine, pinned rules, 128 unit tests + 7 Docker end-to-end tests, CI on every push. |
 | Demo | Video: _link added at submission_. |
 | Safety: guardrails in code | [`policy.py`](src/watchkeeper/policy.py) + [`policy/`](policy/), 20,000-call fuzz test. [Attack arena](bench/arena/RESULTS.md): same model, guard on vs off; with the guard off, a restart ran during an active change freeze; with it on, it was refused. [SAFETY.md](SAFETY.md#guardrails) |
 | Safety: live monitoring | `python -m watchkeeper monitor`. [SAFETY.md](SAFETY.md#live-monitoring) |
