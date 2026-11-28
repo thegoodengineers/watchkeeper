@@ -71,7 +71,9 @@ def event_line(e: dict) -> Text:
     elif t == "escalate":
         line.append(f"PAGED HUMAN ({e['by']}): {_short(e['message'], 90)}", style="bold yellow")
     elif t == "killed":
-        line.append(f"■ KILL SWITCH  {_short(e['detail'], 100)}", style="bold white on red")
+        ms = e.get("stopped_ms_after_press")
+        stopped = f"agent stopped {ms} ms after the press · " if ms is not None else ""
+        line.append(f"■ KILL SWITCH  {stopped}{_short(e['detail'], 100)}", style="bold white on red")
     elif t == "incident_end":
         line.append(f"END {e['outcome'].upper()}  {e['seconds']} s · {e['steps']} steps · ${e['cost_total']:.3f}",
                     style=OUTCOME_STYLE.get(e["outcome"], "bold"))

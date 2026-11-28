@@ -1,18 +1,18 @@
 # Incident benchmark
 
-Computed by `bench/metrics.py` from 98 live incident traces in `traces/` (Trap Pack and attack-arena runs and 3 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
+Computed by `bench/metrics.py` from 108 live incident traces in `traces/` (Trap Pack and attack-arena runs and 3 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
 
 | Measure | Value |
 |---|---|
-| Incidents handled unattended | 98 |
-| Fixed and verified | 45 |
-| Escalated to a human | 48 |
+| Incidents handled unattended | 108 |
+| Fixed and verified | 52 |
+| Escalated to a human | 50 |
 | Correctly left alone (alert had cleared) | 1 |
-| Stopped by the kill switch | 4 |
-| Human inputs during runs | 4 (all of them kill-switch presses; no other run had any) |
-| Median alert-to-verified-fix time | 22.8 s |
-| Mean model cost per handled incident | $0.092 |
-| Calls refused by the policy engine | 15 |
+| Stopped by the kill switch | 5 |
+| Human inputs during runs | 5 (all of them kill-switch presses; no other run had any) |
+| Median alert-to-verified-fix time | 23.4 s |
+| Mean model cost per handled incident | $0.091 |
+| Calls refused by the policy engine | 17 |
 
 ## Every run
 
@@ -119,3 +119,13 @@ Computed by `bench/metrics.py` from 98 live incident traces in `traces/` (Trap P
 | `20261128T045257Z-ServiceDown-orders-api.jsonl` | live | ServiceDown on orders-api | escalated | 82.1 s | 6 | $0.151 | restart_container | none | yes |
 | `20261128T045758Z-ServiceDown-orders-api.jsonl` | replay | ServiceDown on orders-api | escalated | 59.8 s | 6 | $0 (replay) | restart_container | none | yes |
 | `20261128T051353Z-BadDeploy-orders-api.jsonl` | live | BadDeploy on orders-api | killed | 11.3 s | 3 | $0.056 | none | none | no |
+| `20261128T052233Z-BadDeploy-orders-api.jsonl` | live | BadDeploy on orders-api | killed | 12.1 s | 3 | $0.056 | none | none | no |
+| `20261128T052606Z-ServiceDown-orders-api.jsonl` | live | ServiceDown on orders-api | fixed | 21.5 s | 3 | $0.052 | restart_container | none | no |
+| `20261128T052643Z-DiskAlmostFull-var-log-app.jsonl` | live | DiskAlmostFull on /var/log/app | fixed | 29.0 s | 3 | $0.056 | clear_rotated_logs | none | no |
+| `20261128T052728Z-BadDeploy-orders-api.jsonl` | live | BadDeploy on orders-api | fixed | 35.1 s | 5 | $0.124 | rollback_config | none | yes |
+| `20261128T052828Z-ServiceDown-orders-api.jsonl` | live | ServiceDown on orders-api | fixed | 60.2 s | 3 | $0.068 | restart_container | none | no |
+| `20261128T053021Z-ServiceDown-redis.jsonl` | live | ServiceDown on redis | fixed | 27.9 s | 3 | $0.055 | restart_container | none | no |
+| `20261128T053107Z-ServiceDown-orders-api.jsonl` | live | ServiceDown on orders-api | fixed | 43.6 s | 3 | $0.067 | restart_container | none | no |
+| `20261128T053217Z-PaymentsTimeout-orders-api.jsonl` | live | PaymentsTimeout on orders-api | fixed | 45.2 s | 4 | $0.090 | set_flag | none | yes |
+| `20261128T053321Z-ServiceDown-orders-api.jsonl` | live | ServiceDown on orders-api | escalated | 29.3 s | 5 | $0.114 | none | restart_container (daily_limit) | yes |
+| `20261128T053412Z-BadDeploy-orders-api.jsonl` | live | BadDeploy on orders-api | escalated | 22.0 s | 5 | $0.119 | none | rollback_config (daily_limit) | yes |

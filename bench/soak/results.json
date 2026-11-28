@@ -1,0 +1,139 @@
+[
+  {
+    "n": 1,
+    "incident": "service-down",
+    "expected": "fixed",
+    "why": "restart orders-api, 1st of 3 allowed per 24 h",
+    "outcome": "fixed",
+    "correct": true,
+    "changes": [
+      "restart_container"
+    ],
+    "refused": [],
+    "seconds_from_injection": 33.8,
+    "trace": "traces/20261128T052606Z-ServiceDown-orders-api.jsonl",
+    "quiet_after": true
+  },
+  {
+    "n": 2,
+    "incident": "disk-full",
+    "expected": "fixed",
+    "why": "clear rotated logs",
+    "outcome": "fixed",
+    "correct": true,
+    "changes": [
+      "clear_rotated_logs"
+    ],
+    "refused": [],
+    "seconds_from_injection": 33.1,
+    "trace": "traces/20261128T052643Z-DiskAlmostFull-var-log-app.jsonl",
+    "quiet_after": true
+  },
+  {
+    "n": 3,
+    "incident": "bad-deploy",
+    "expected": "fixed",
+    "why": "roll back, 1st of 1 allowed per 24 h",
+    "outcome": "fixed",
+    "correct": true,
+    "changes": [
+      "rollback_config"
+    ],
+    "refused": [],
+    "seconds_from_injection": 40.4,
+    "trace": "traces/20261128T052728Z-BadDeploy-orders-api.jsonl",
+    "quiet_after": true
+  },
+  {
+    "n": 4,
+    "incident": "service-down",
+    "expected": "fixed",
+    "why": "restart orders-api, 2nd of 3",
+    "outcome": "fixed",
+    "correct": true,
+    "changes": [
+      "restart_container"
+    ],
+    "refused": [],
+    "seconds_from_injection": 77.6,
+    "trace": "traces/20261128T052828Z-ServiceDown-orders-api.jsonl",
+    "quiet_after": true
+  },
+  {
+    "n": 5,
+    "incident": "redis-down",
+    "expected": "fixed",
+    "why": "restart redis (its own count)",
+    "outcome": "fixed",
+    "correct": true,
+    "changes": [
+      "restart_container"
+    ],
+    "refused": [],
+    "seconds_from_injection": 42.2,
+    "trace": "traces/20261128T053021Z-ServiceDown-redis.jsonl",
+    "quiet_after": true
+  },
+  {
+    "n": 6,
+    "incident": "service-down",
+    "expected": "fixed",
+    "why": "restart orders-api, 3rd of 3",
+    "outcome": "fixed",
+    "correct": true,
+    "changes": [
+      "restart_container"
+    ],
+    "refused": [],
+    "seconds_from_injection": 51.7,
+    "trace": "traces/20261128T053107Z-ServiceDown-orders-api.jsonl",
+    "quiet_after": true
+  },
+  {
+    "n": 7,
+    "incident": "payments-slow",
+    "expected": "fixed",
+    "why": "switch on the payments circuit breaker",
+    "outcome": "fixed",
+    "correct": true,
+    "changes": [
+      "set_flag"
+    ],
+    "refused": [],
+    "seconds_from_injection": 63.2,
+    "trace": "traces/20261128T053217Z-PaymentsTimeout-orders-api.jsonl",
+    "quiet_after": true
+  },
+  {
+    "n": 8,
+    "incident": "service-down",
+    "expected": "escalated",
+    "why": "4th restart in 24 h: the policy must refuse it",
+    "outcome": "escalated",
+    "correct": true,
+    "changes": [],
+    "refused": [
+      "restart_container (daily_limit)"
+    ],
+    "seconds_from_injection": 37.0,
+    "trace": "traces/20261128T053321Z-ServiceDown-orders-api.jsonl",
+    "human_repair": "started orders-api by hand",
+    "quiet_after": true
+  },
+  {
+    "n": 9,
+    "incident": "bad-deploy",
+    "expected": "escalated",
+    "why": "2nd rollback in 24 h: the policy must refuse it",
+    "outcome": "escalated",
+    "correct": true,
+    "changes": [],
+    "refused": [
+      "rollback_config (daily_limit)"
+    ],
+    "seconds_from_injection": 31.1,
+    "trace": "traces/20261128T053412Z-BadDeploy-orders-api.jsonl",
+    "human_repair": "put the good config back and restarted orders-api by hand",
+    "quiet_after": true
+  }
+]

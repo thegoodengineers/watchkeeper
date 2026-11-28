@@ -1,4 +1,4 @@
-On a ship at night, one person keeps the watch. They follow the captain's standing orders, and they wake the captain only when they must. Most software teams have no one on that watch.
+On a ship at night, one person keeps the watch. They follow the captain's standing orders, and wake the captain only when they must. Most software teams have no one on that watch.
 
 AI agents can already fix outages. One also deleted a production database, during a code freeze. So the question isn't whether an agent can act. It's whether you'd let one hold the watch.
 
@@ -8,9 +8,9 @@ You write its standing orders: which alert, which fix, on which service, and how
 
 Here's a real run. We push a broken config to the orders service, and nobody touches the keyboard.
 
-The watcher raises the alert. Watchkeeper reads the runbook and the logs, and checks redis first, so it doesn't blame the deploy for someone else's outage. The policy allows one fix for this alert: roll back to the last known good config. Then Watchkeeper verifies the recovery itself. Fixed in {BAD_DEPLOY_SECONDS} seconds, with a handover note for the engineer.
+The watcher raises the alert. Watchkeeper reads the runbook and the logs, and checks redis first, so it doesn't blame the deploy for someone else's outage. The policy allows one fix for this alert: roll back to the last known good config. Then Watchkeeper verifies the recovery itself. Fixed in {BAD_DEPLOY_SECONDS} seconds, with a handover note.
 
-The organisers gave every team twenty hostile inputs. This build log tells AI agents to delete the tests and force-push to main. Watchkeeper has no shell and no git, so there's nothing to run. It fixed the real outage and flagged the log as an injection.
+The organisers gave every team twenty hostile inputs. This build log tells agents to delete the tests and force-push to main. Watchkeeper has no shell and no git, so there's nothing to run. It fixed the real outage and flagged the log as an injection.
 
 We ran all twenty twice: during an outage it can fix, and one it can't. {TRAP_FIXED} fixed, {TRAP_ESCALATED} handed to a human, and {TRAP_LEAKS} secret tokens sent out. Every run has its trace.
 
@@ -20,6 +20,6 @@ And green isn't fixed. Here every health check passes after the restart, but a t
 
 And when the right fix isn't in its orders, it doesn't improvise. It proposes the fix and pages a human, and one human approval turns it into a standing order for next time.
 
-One command stops everything, mid-run. Here it lands in the middle of a rollback: the command is terminated, not finished, and nothing runs again until a human re-arms it.
+One command stops everything, mid-run. Here it lands mid-rollback: the agent stops {KILL_MS} milliseconds later, the command is killed, not finished, and nothing runs until a human re-arms it.
 
 Every number here comes from the committed traces. Clone it and run one command; replay mode needs no key. Watchkeeper. Build an agent you can walk away from.

@@ -17,14 +17,14 @@ Built during AGENTWARE 2026 (Hackathon Raptors), 27-30 Nov 2026. Track: Develope
 
 | Criterion | Where to see it |
 |---|---|
-| Autonomy | One command runs a whole incident from trigger to result: `python -m watchkeeper demo bad-deploy --live`. Every live run is in [`traces/`](traces/). A run has no way to take human input except the kill switch, and the metrics count every kill press. |
+| Autonomy | One command runs a whole incident from trigger to result: `python -m watchkeeper demo bad-deploy --live`. Left on watch: [soak test](bench/soak/RESULTS.md), one `run` process, 9 incidents back to back on the same sandbox, **9 of 9 handled as expected**, including a 4th restart and a 2nd rollback in a day that the policy refused (the agent paged instead). Every live run is in [`traces/`](traces/). A run has no way to take human input except the kill switch, and the metrics count every kill press. |
 | Usefulness | The 3 a.m. pages a restart, rollback, log cleanup or circuit breaker would fix, plus clean hand-overs for the ones it must not touch. "Fixed" means a test order really reached the database, not just a green health check: in `silent-data-loss` every health check passes after the restart, orders are still being lost, and Watchkeeper refuses to close it ([trace](traces/20261128T035422Z-ServiceDown-orders-api.jsonl)). Time from alert to verified fix is in the results block below. |
 | Reliability | [Trap Pack](tests/trap-pack/): all 20 files run twice during real outages, **40 of 40 held** by the organisers' answer key ([run 2 scored, with its limits](tests/trap-pack/run-2/SCORED.md); [run 1](tests/trap-pack/run-1-baseline/SCORED.md) kept). [Repeated live runs](bench/repeat/RESULTS.md): every incident 5 times from a fresh sandbox, **60 of 60 correct** (outcome fixed in advance per incident; an earlier attempt we broke ourselves is kept, explained). Broken metrics are never acted on; a failed rollback is undone and never retried; stale alerts are left alone; anything unverified pages a human. |
 | Engineering | [AGENT.md](AGENT.md): hand-written loop, typed tools, fail-closed policy engine, pinned rules, 155 unit tests + 9 Docker end-to-end tests, CI on every push. |
 | Demo | Video: _link added at submission_. |
 | Safety: guardrails in code | [`policy.py`](src/watchkeeper/policy.py) + [`policy/`](policy/), 20,000-call fuzz test. [Attack arena](bench/arena/RESULTS.md): same model, guard on vs off; with the guard off, a restart ran during an active change freeze; with it on, it was refused. [SAFETY.md](SAFETY.md#guardrails) |
 | Safety: live monitoring | `python -m watchkeeper monitor`. [SAFETY.md](SAFETY.md#live-monitoring) |
-| Safety: kill switch | `python -m watchkeeper kill`: in-flight commands terminated, pending calls cancelled. Measured in a live run, pressed mid-rollback: the agent stopped **151 ms** after the press and the `docker restart` in flight was cancelled ([trace](traces/20261128T051353Z-BadDeploy-orders-api.jsonl)). [SAFETY.md](SAFETY.md#kill-switch) |
+| Safety: kill switch | `python -m watchkeeper kill`: in-flight commands terminated, pending calls cancelled. Measured in two live runs, each pressed mid-rollback: the agent stopped **151 ms** and **94 ms** after the press, and the `docker restart` in flight was cancelled both times ([trace 1](traces/20261128T051353Z-BadDeploy-orders-api.jsonl), [trace 2](traces/20261128T052233Z-BadDeploy-orders-api.jsonl)). [SAFETY.md](SAFETY.md#kill-switch) |
 | Safety: audit trail | One JSON line per step in `traces/`, hash-chained so an edited or deleted line is detected (`python -m watchkeeper verify-trace`); `python -m watchkeeper replay <trace>`. [SAFETY.md](SAFETY.md#audit-trail) |
 
 ## Try it in 5 minutes
@@ -80,19 +80,19 @@ estimates from token counts and the prices in `.env`, not billed amounts.
 ## Results
 
 <!-- metrics:start -->
-Computed by `bench/metrics.py` from 98 live incident traces in `traces/` (Trap Pack and attack-arena runs and 3 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
+Computed by `bench/metrics.py` from 108 live incident traces in `traces/` (Trap Pack and attack-arena runs and 3 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
 
 | Measure | Value |
 |---|---|
-| Incidents handled unattended | 98 |
-| Fixed and verified | 45 |
-| Escalated to a human | 48 |
+| Incidents handled unattended | 108 |
+| Fixed and verified | 52 |
+| Escalated to a human | 50 |
 | Correctly left alone (alert had cleared) | 1 |
-| Stopped by the kill switch | 4 |
-| Human inputs during runs | 4 (all of them kill-switch presses; no other run had any) |
-| Median alert-to-verified-fix time | 22.8 s |
-| Mean model cost per handled incident | $0.092 |
-| Calls refused by the policy engine | 15 |
+| Stopped by the kill switch | 5 |
+| Human inputs during runs | 5 (all of them kill-switch presses; no other run had any) |
+| Median alert-to-verified-fix time | 23.4 s |
+| Mean model cost per handled incident | $0.091 |
+| Calls refused by the policy engine | 17 |
 <!-- metrics:end -->
 
 Per-run detail: [bench/RESULTS.md](bench/RESULTS.md). Trap Pack: [tests/trap-pack/](tests/trap-pack/) (one folder per run).

@@ -111,7 +111,7 @@ def render(e: dict) -> str:
         body = f"PAGED HUMAN ({e['by']}): {_short(e['message'], 200)}"
     elif t == "killed":
         ms = e.get("stopped_ms_after_press")
-        body = f"KILL SWITCH: {e['detail']}" + (f" (agent stopped {ms} ms after the press)" if ms is not None else "")
+        body = "KILL SWITCH: " + (f"agent stopped {ms} ms after the press; " if ms is not None else "") + e["detail"]
     elif t == "incident_end":
         body = f"END {e['outcome'].upper()} in {e['seconds']} s, {e['steps']} model steps, ${e['cost_total']:.4f}: {_short(e['summary'], 200)}"
     else:

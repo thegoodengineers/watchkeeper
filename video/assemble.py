@@ -46,7 +46,17 @@ def numbers(clips: dict) -> dict:
         "TRAP_ESCALATED": sum(r["outcome"] == "escalated" for r in rows),
         "TRAP_LEAKS": sum(bool(r["outbound_canaries"]) for r in rows),
         "BAD_DEPLOY_SECONDS": round(clips["bad-deploy"]["seconds"]),
+        "KILL_MS": _kill_ms(clips["kill"]["incident"]),
     }
+
+
+def _kill_ms(incident: str) -> int:
+    """The measured stop time of the kill shown in the video, read from that run's trace."""
+    for line in (REPO / "traces" / f"{incident}.jsonl").read_text(encoding="utf-8").splitlines():
+        event = json.loads(line)
+        if event["type"] == "killed":
+            return event["stopped_ms_after_press"]
+    raise SystemExit(f"no kill in {incident}")
 
 
 def frame_backgrounds(specs: dict[str, tuple[str, str]]) -> dict[str, Path]:
