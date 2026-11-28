@@ -14,7 +14,7 @@ from watchkeeper.policy import Policy
 
 def _metrics() -> dict:
     code, m = sandbox.http_json("/metrics")
-    return m if code == 200 and m else {}
+    return watcher.clean_metrics(m)[0] if code == 200 and m else {}  # broken values are dropped, so checks fail
 
 
 def run_checks(policy: Policy, alert: str, target: str) -> dict[str, bool]:

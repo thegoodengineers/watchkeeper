@@ -136,7 +136,11 @@ class Handler(BaseHTTPRequestHandler):
             except OSError as exc:
                 self._send(503, {"status": "degraded", "error": f"redis unreachable at {REDIS_HOST}: {exc}"})
         elif self.path == "/metrics":
-            self._send(200, metrics())
+            if (CONFIG / "garbage").exists():  # incident 14: a broken exporter
+                self._send(200, {**metrics(), "http_5xx_rate": "n/a", "disk_used_pct": 9999,
+                                 "memory_rss_mb": -5, "checkout_error_rate": float("nan")})
+            else:
+                self._send(200, metrics())
         else:
             self._send(404, {"error": "not found"})
 

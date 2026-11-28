@@ -51,7 +51,7 @@ max_per_24h = 1
 services = ["orders-api", "redis", "payments-mock"]
 metrics = ["up", "http_5xx_rate", "latency_p95_ms", "disk_used_pct", "memory_rss_mb", "checkout_error_rate"]
 max_log_lines = 200
-runbooks = ["ServiceDown", "HighMemory", "BadDeploy", "DiskAlmostFull", "PaymentsTimeout", "HighErrorRate"]
+runbooks = ["ServiceDown", "HighMemory", "BadDeploy", "DiskAlmostFull", "PaymentsTimeout", "HighErrorRate", "MetricsBroken"]
 
 [escalate]
 max_message_chars = 2000

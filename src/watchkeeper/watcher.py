@@ -16,6 +16,32 @@ DISK_ALERT_PCT = 90.0
 MEMORY_ALERT_MB = 150.0
 
 
+# Sane ranges for every metric the watcher or the verifier uses. Anything else is broken data: never acted on.
+METRIC_RANGES = {
+    "http_5xx_rate": (0.0, 1.0),
+    "checkout_error_rate": (0.0, 1.0),
+    "disk_used_pct": (0.0, 100.0),
+    "memory_rss_mb": (0.0, 65536.0),
+    "latency_p95_ms": (0.0, 600000.0),
+    "samples": (0.0, 1e9),
+}
+
+
+def clean_metrics(raw: dict | None) -> tuple[dict, list[str]]:
+    """Keep only finite numbers inside their sane range. Returns (clean values, descriptions of the bad ones)."""
+    clean, bad = {}, []
+    for key, value in (raw or {}).items():
+        if key not in METRIC_RANGES:
+            clean[key] = value  # flags and labels (payments_degraded, config_version) pass through as they are
+            continue
+        lo, hi = METRIC_RANGES[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or not lo <= value <= hi:
+            bad.append(f"{key}={value!r}")
+        else:
+            clean[key] = value
+    return clean, bad
+
+
 @dataclass(frozen=True)
 class Alert:
     alert: str
@@ -44,8 +70,10 @@ def evaluate() -> list[Alert]:
         state = states.get("orders-api", "missing")
         alerts.append(Alert("ServiceDown", "orders-api", f"orders-api container is {state}, /health unreachable"))
         return alerts  # no metrics without the service
-    code, m = sandbox.http_json("/metrics")
-    m = m or {}
+    code, raw = sandbox.http_json("/metrics")
+    m, bad = clean_metrics(raw)
+    if bad:
+        alerts.append(Alert("MetricsBroken", "orders-api", "metrics endpoint returned invalid values: " + ", ".join(bad)))
     erroring = health_code == 503 or m.get("http_5xx_rate", 0) > ERROR_RATE_ALERT
     if erroring and redis_up:
         deployed = (sandbox.CONFIG / "app.env").read_text() != (sandbox.CONFIG / "last_good.env").read_text()
