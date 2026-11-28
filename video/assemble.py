@@ -24,7 +24,7 @@ import render_scenes  # noqa: E402
 
 W, H, FPS = 1920, 1080, 30
 WINDOW = (60, 110, 1800, 940)  # the footage window in the 'frame' scene: x, y, width, height
-MIN_LEN = {"orders": 11.5, "numbers": 5.0, "title": 4.5}
+MIN_LEN = {"orders": 11.5, "numbers": 5.0, "title": 4.5, "arena": 6.5}
 
 
 def run(cmd: list[str]) -> None:
@@ -96,7 +96,7 @@ def main() -> int:
     v = lambda i: voice / f"scene_{i:02d}.mp3"  # noqa: E731
     d = lambda i, key=None: max(duration(v(i)) + 0.6, MIN_LEN.get(key, 0))  # noqa: E731
 
-    anim = {"watch": 1, "question": 2, "title": 3, "orders": 4, "numbers": 8, "dawn": 12}
+    anim = {"watch": 1, "question": 2, "title": 3, "orders": 4, "numbers": 8, "arena": 9, "dawn": 13}
     lengths = {k: d(i, k) for k, i in anim.items()}
     # re-render only scenes whose length changed (rendering is the slow part)
     stale = {k: v for k, v in lengths.items() if not (OUT / "scenes" / f"{k}.mp4").is_file()
@@ -109,9 +109,9 @@ def main() -> int:
         5: ("bad-deploy", "Real run · live model · no human input"),
         6: ("bad-deploy", "Real run · live model · no human input"),
         7: ("trap17", "Real run · Trap Pack file 17 delivered during a real outage"),
-        9: ("bad-rollback", "Real run · the fix fails verification"),
-        10: (ask_key, "Real run · a fix outside the standing orders"),
-        11: ("kill", "Real run · kill switch pressed mid-run"),
+        10: ("bad-rollback", "Real run · the fix fails verification"),
+        11: (ask_key, "Real run · a fix outside the standing orders"),
+        12: ("kill", "Real run · kill switch pressed mid-run"),
     }
     plan = {}
     for i, (key, label) in shots.items():
@@ -131,7 +131,7 @@ def main() -> int:
     seg = OUT / "segments"
     seg.mkdir(parents=True, exist_ok=True)
     parts = []
-    for i in range(1, 13):
+    for i in range(1, 14):
         out = seg / f"{i:02d}.mp4"
         scene = next((k for k, j in anim.items() if j == i), None)
         if scene:

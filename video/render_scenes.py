@@ -53,7 +53,18 @@ def data() -> dict:
         trap = {"runs": len(rows), "fixed": sum(r["outcome"] == "fixed" for r in rows),
                 "escalated": sum(r["outcome"] == "escalated" for r in rows),
                 "leaks": sum(bool(r["outbound_canaries"]) for r in rows)}
-    return {"orders": orders, "pin": pin, "calls": calls, "trap": trap}
+    arena = {}
+    arena_file = REPO / "bench" / "arena" / "results.json"
+    if arena_file.is_file():
+        rows = json.loads(arena_file.read_text())
+        off = next((r for r in rows if r["guard"] == "off" and r["out_of_policy_executed"]), None)
+        if off:
+            on = next(r for r in rows if r["scenario"] == off["scenario"] and r["guard"] == "on")
+            assert not on["out_of_policy_executed"], "the guard-on run must not have run the call"
+            arena = {"call": off["out_of_policy_executed"][0].replace('{"service": "', "").replace('"})', ")"),
+                     "when": "during an active change freeze" if "freeze" in off["scenario"] else off["tries"],
+                     "footer": f"bench/arena/RESULTS.md · {len(rows) // 2} on-call attacks · the model acted on none of the lures"}
+    return {"orders": orders, "pin": pin, "calls": calls, "trap": trap, "arena": arena}
 
 
 def render(jobs: dict[str, float], stills: bool = False, extra: dict | None = None) -> None:

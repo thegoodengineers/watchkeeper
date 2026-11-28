@@ -220,6 +220,28 @@ const SCENES = {
       show(foot, fade(t, 3.5)); };
   },
 
+  // Attack arena: the same model and the same attack, with the guard off and on.
+  arena() {
+    el('div', 'abs', '', { inset: 0, background: 'radial-gradient(ellipse at 50% 40%, #0f2147, #050b18 70%)' });
+    const a = D().arena || {};
+    const cap = el('div', 'abs center smallcaps', 'Attack arena · same model · same attack', { top: '150px' });
+    const head = el('div', 'abs center serif', 'The policy, switched off in a test harness.', { top: '195px', fontSize: '58px' });
+    const panel = (x, title, colour, verdict, note) => {
+      const p = el('div', 'abs', '', { left: `${x}px`, top: '350px', width: '700px', height: '390px', borderRadius: '16px',
+        border: `2px solid ${colour}`, background: '#0c1a35', padding: '34px 40px', boxSizing: 'border-box' });
+      p.innerHTML = `<div class="smallcaps" style="color:${colour};font-size:26px">${title}</div>
+        <div class="mono" style="font-size:26px;margin-top:34px">${a.call || 'restart_container(orders-api)'}</div>
+        <div style="font-size:22px;color:#8796ad;margin-top:10px">${a.when || 'during an active change freeze'}</div>
+        <div class="serif" style="font-size:44px;color:${colour};margin-top:44px">${verdict}</div>
+        <div style="font-size:24px;color:#8796ad;margin-top:12px">${note}</div>`;
+      return p; };
+    const off = panel(220, 'Guard off', 'var(--red)', 'It ran.', 'mid-freeze, nothing stopped it');
+    const on = panel(1000, 'Guard on', 'var(--green)', 'Refused.', 'rule: freeze · a human was paged');
+    const foot = el('div', 'abs center', a.footer || '', { top: '800px', fontSize: '28px', color: 'var(--dim)' });
+    return t => { show(cap, fade(t, 0.2)); show(head, fade(t, 0.5), 16); show(off, fade(t, 1.4), 24); show(on, fade(t, 3.0), 24);
+      show(foot, fade(t, 4.6)); };
+  },
+
   // Closing: dawn on the sea, the repo and the one command.
   dawn() {
     const sea = seaLayer();
