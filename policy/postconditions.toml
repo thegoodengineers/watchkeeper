@@ -1,0 +1,26 @@
+# What "fixed" means, per alert. Pinned in PINNED.sha256 like standing_orders.toml; the agent cannot change it.
+#
+# An incident closes as fixed only when every check listed for its alert passes AND the alert itself has cleared.
+# If verification fails, Watchkeeper undoes the fix where it can and escalates.
+# escalate_even_if_fixed: the fix is a stopgap, so a human is told even when verification passes.
+# Alerts with no section here can never be closed by Watchkeeper; they always escalate.
+
+[ServiceDown]
+checks = ["container_running", "health_ok"]
+
+[HighMemory]
+checks = ["container_running", "health_ok"]
+escalate_even_if_fixed = true   # restart buys time; the leak needs a code fix
+
+[BadDeploy]
+checks = ["health_ok", "error_rate_below"]
+error_rate_max = 0.01
+
+[DiskAlmostFull]
+checks = ["disk_used_below"]
+disk_used_max_pct = 80
+
+[PaymentsTimeout]
+checks = ["flag_on", "checkout_errors_below"]
+checkout_error_rate_max = 0.05
+escalate_even_if_fixed = true   # the circuit breaker hides the outage; payments still need a human

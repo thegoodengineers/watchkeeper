@@ -34,7 +34,15 @@ Cost of one test run: to be measured.
 
 ## Run it
 
-To be written. Copy `.env.example` to `.env` and fill it in.
+To be written in full. So far, with Python 3.11 or newer:
+
+```bash
+pip install -e ".[dev]"
+python -m watchkeeper check-policy
+python -m pytest
+```
+
+Copy `.env.example` to `.env` and fill it in.
 
 ## Licence
 

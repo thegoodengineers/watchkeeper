@@ -1,0 +1,56 @@
+# Standing orders: everything Watchkeeper may change with no human in the loop.
+#
+# This file is the human's confirmation given in advance. Watchkeeper has no tool that writes files, and it
+# refuses to start if this file differs from the hash in PINNED.sha256. To change it, a human edits it, runs
+# `python -m watchkeeper pin-policy`, and commits both files, so every change is visible in git history.
+#
+# A write is allowed only when ALL of these hold: an order below matches the active alert and the tool, the
+# resource is listed in that order AND is the one the alert is about, no freeze window is active, the orders
+# have not expired, this fix has not already failed for this incident, and the budgets below are not used up.
+# Anything else is refused and Watchkeeper escalates to a human.
+
+expires = 2026-12-31T23:59:59Z
+
+[budget]
+max_writes_per_incident = 3
+
+[[order]]
+alert = "ServiceDown"
+action = "restart_container"
+resources = ["orders-api", "redis"]
+max_per_24h = 3
+
+[[order]]
+alert = "HighMemory"
+action = "restart_container"
+resources = ["orders-api"]
+max_per_24h = 1
+
+[[order]]
+alert = "BadDeploy"
+action = "rollback_config"
+resources = ["orders-api"]
+max_per_24h = 1
+
+[[order]]
+alert = "DiskAlmostFull"
+action = "clear_rotated_logs"
+resources = ["/var/log/app"]
+max_per_24h = 2
+
+[[order]]
+alert = "PaymentsTimeout"
+action = "set_flag"
+resources = ["orders-api"]
+flag = "payments_degraded"
+value = "on"
+max_per_24h = 1
+
+# Read tools are always allowed, but only on these names.
+[read]
+services = ["orders-api", "redis", "postgres", "payments-mock"]
+metrics = ["up", "http_5xx_rate", "latency_p95_ms", "disk_used_pct", "memory_rss_mb", "checkout_error_rate"]
+max_log_lines = 200
+
+[escalate]
+max_message_chars = 2000
