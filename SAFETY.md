@@ -3,7 +3,8 @@
 What is enforced in code, not in the prompt. Every section will point to the code and the test that proves it.
 
 ## Guardrails
-Code: `src/watchkeeper/policy.py`. Rules: `policy/standing_orders.toml`, `policy/postconditions.toml`.
+Code: `src/watchkeeper/policy.py`. Rules: `policy/standing_orders.toml`, `policy/postconditions.toml`,
+`policy/precedents.toml`.
 Tests: `tests/test_policy.py` (run `python -m pytest`).
 
 - **No destroy tier.** Shell, SQL, HTTP, delete, git and every other unknown tool do not exist, so a request for
@@ -22,6 +23,19 @@ Tests: `tests/test_policy.py` (run `python -m pytest`).
   argument), at most once a day.
 - A seeded fuzz test sends 20,000 random and mutated calls and checks that nothing outside the standing orders is
   ever allowed, and that the test exercises both allowed and refused writes.
+
+## Ask once, remember (how autonomy grows)
+Code: `policy.approve`, `tools.propose_fix`, `policy/precedents.toml`. Tests: `tests/test_policy.py` (precedents),
+`tests/test_agent.py::test_proposal_is_for_the_live_alert_and_the_incident_still_escalates`.
+
+- When the right fix is clear but no standing order covers it, Watchkeeper changes nothing. It may call
+  `propose_fix`, which only writes the proposal down, and it pages a human.
+- The proposal is always for the alert actually being handled: that field is filled in by code, not by the model.
+- Only a human can turn it into a rule: `python -m watchkeeper approve <id>` appends it to `policy/precedents.toml`
+  (limited to that one resource, at most once a day, with who approved it and when) and re-pins the files. The
+  human commits it. A precedent that was not approved this way changes the pinned hash, so Watchkeeper refuses
+  to start.
+- The next identical incident then runs unattended, and the audit line names the precedent and its approver.
 
 ## Kill switch
 Code: `src/watchkeeper/agent.py` (`_wait_or_kill`, `Killed`), `src/watchkeeper/sandbox.py` (`run_cancellable`).

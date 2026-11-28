@@ -1,0 +1,7 @@
+# Precedents: fixes a human approved after Watchkeeper proposed them ("ask once, remember").
+#
+# When Watchkeeper finds a fix it believes is right but no standing order allows, it changes nothing: it calls
+# propose_fix and pages a human. A human reviews the proposal and, only if they agree, runs
+# `python -m watchkeeper approve <proposal-id>`, which appends an [[order]] here and re-pins the file.
+# Commit this file and PINNED.sha256 together. From then on the same fix runs unattended, within its limits.
+# Watchkeeper has no tool that can write this file.

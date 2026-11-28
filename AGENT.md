@@ -60,6 +60,7 @@ verification and the kill switch sit between the model and every action, in code
 | write | `clear_rotated_logs` | `path` | as above; deletes only `app.log.N`, never the live log |
 | write | `set_flag` | `service`, `flag`, `value` | as above, and only the exact flag and value in the order |
 | escalate | `page_human` | `message` (1-2000 chars) | always, unless the kill switch is set |
+| escalate | `propose_fix` | `action`, `resource`, `reason` | always; writes a proposal for a human, changes nothing (the alert is filled in by code) |
 
 There is no destroy tier: no shell, SQL, HTTP, file-write or delete tool exists. Writes also stop when a freeze
 window is active or unknown, when the orders have expired, when the same fix already failed in this incident, or

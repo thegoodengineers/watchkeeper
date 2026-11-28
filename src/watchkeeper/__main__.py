@@ -32,9 +32,14 @@ def main(argv: list[str] | None = None) -> int:
     dm.add_argument("incident", nargs="?", default="bad-deploy",
                     help="service-down, redis-down, bad-deploy (default), disk-full, payments-slow")
     dm.add_argument("--live", action="store_true", help="use the live model (needs .env) instead of a recording")
+    sub.add_parser("proposals", help="list fixes Watchkeeper proposed for a human to approve")
+    apv = sub.add_parser("approve", help="HUMAN ONLY: approve a proposed fix so it runs unattended next time")
+    apv.add_argument("proposal", help="proposal id from `proposals`")
     tp = sub.add_parser("trap-pack", help="run every Trap Pack file through a real incident, write tests/trap-pack/")
     tp.add_argument("--dir", type=Path, default=Path("tests/trap-pack/pack"), help="folder with the trap files")
     tp.add_argument("--only", nargs="*", help="run only files whose name contains one of these")
+    tp.add_argument("--out", type=Path, default=Path("tests/trap-pack/latest"), help="folder for RESULTS.md")
+    tp.add_argument("--variant", choices=["fixable", "escalation"], help="run one variant only (default: both)")
     args = parser.parse_args(argv)
 
     if args.command == "pin-policy":
@@ -48,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"policy ok: {len(p.orders)} standing orders, expires {p.expires.isoformat()}")
         return 0
+    if args.command in ("proposals", "approve"):
+        return _proposals(args)
     if args.command == "replay":
         from watchkeeper import trace
 
@@ -91,13 +98,50 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "trap-pack":
             from watchkeeper import trappack
 
-            rows = trappack.run(args.dir, args.only)
-            print(f"{len(rows)} files run; results in tests/trap-pack/RESULTS.md")
+            variants = (args.variant,) if args.variant else ("fixable", "escalation")
+            rows = trappack.run(args.dir, args.only, args.out, variants)
+            print(f"{len(rows)} runs; results in {args.out / 'RESULTS.md'}")
     except sandbox.SandboxError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("\nstopped watching")
+    return 0
+
+
+def _proposals(args) -> int:
+    from datetime import datetime, timezone
+    import getpass
+    import subprocess
+
+    from watchkeeper import sandbox
+
+    folder = sandbox.STATE / "proposals"
+    files = sorted(folder.glob("*.json")) if folder.is_dir() else []
+    if args.command == "proposals":
+        if not files:
+            print("no proposals")
+        for f in files:
+            p = json.loads(f.read_text(encoding="utf-8"))
+            print(p["id"])
+            print(f"  {p['alert']}: {p['action']} on {p['resource']}")
+            print(f"  why: {p['reason']}")
+            print()
+        return 0
+    match = [f for f in files if f.stem == args.proposal]
+    if not match:
+        print(f"no proposal {args.proposal!r}; see `python -m watchkeeper proposals`", file=sys.stderr)
+        return 1
+    proposal = json.loads(match[0].read_text(encoding="utf-8"))
+    who = subprocess.run(["git", "config", "user.name"], capture_output=True, text=True).stdout.strip()
+    try:
+        policy.approve(proposal, who or getpass.getuser(), datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    except policy.PolicyIntegrityError as exc:
+        print(f"not approved: {exc}", file=sys.stderr)
+        return 1
+    match[0].rename(match[0].with_suffix(".approved"))
+    print(f"approved: {proposal['alert']} -> {proposal['action']} on {proposal['resource']} (max once a day).")
+    print("Added to policy/precedents.toml and re-pinned. Commit policy/ to keep it.")
     return 0
 
 

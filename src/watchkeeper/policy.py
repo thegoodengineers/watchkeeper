@@ -10,18 +10,20 @@ request for one is refused rather than filtered. Arguments must match exact allo
 from __future__ import annotations
 
 import hashlib
+import json
 import tomllib
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
 DEFAULT_POLICY_DIR = Path(__file__).resolve().parents[2] / "policy"
-GATE_FILES = ("standing_orders.toml", "postconditions.toml")
+GATE_FILES = ("standing_orders.toml", "postconditions.toml", "precedents.toml")
 PIN_FILE = "PINNED.sha256"
 
 READ_TOOLS = frozenset({"get_alerts", "query_metrics", "read_logs", "container_status", "read_runbook"})
 WRITE_TOOLS = frozenset({"restart_container", "rollback_config", "clear_rotated_logs", "set_flag"})
 ESCALATE_TOOL = "page_human"
+ESCALATE_TOOLS = frozenset({"page_human", "propose_fix"})  # tell a human; never change the system
 
 # Exact argument names for each tool. Missing or extra arguments are refused.
 ARGS: dict[str, frozenset[str]] = {
@@ -35,6 +37,8 @@ ARGS: dict[str, frozenset[str]] = {
     "clear_rotated_logs": frozenset({"path"}),
     "set_flag": frozenset({"service", "flag", "value"}),
     "page_human": frozenset({"message"}),
+    # A fix the agent thinks is right but no order allows: written down for a human to approve (or not) later.
+    "propose_fix": frozenset({"action", "resource", "reason"}),
 }
 INT_ARGS = frozenset({"lines"})  # every other argument must be a string
 RESOURCE_ARG = {
@@ -61,6 +65,7 @@ class Order:
     max_per_24h: int
     flag: str | None = None
     value: str | None = None
+    source: str = "standing order"  # or "precedent approved by <who> at <when>"
 
 
 @dataclass(frozen=True)
@@ -111,7 +116,7 @@ def tier_of(tool: object) -> str:
         return "read"
     if tool in WRITE_TOOLS:
         return "write"
-    if tool == ESCALATE_TOOL:
+    if tool in ESCALATE_TOOLS:
         return "escalate"
     return "none"
 
@@ -132,6 +137,12 @@ def decide(policy: Policy, ctx: Context, tool: object, args: object) -> Decision
     if tier == "read":
         return _decide_read(policy, tool, args)
     if tier == "escalate":
+        if tool == "propose_fix":
+            if args["action"] not in WRITE_TOOLS or not 0 < len(args["resource"]) <= 100:
+                return _deny(tier, "bad_proposal", f"action must be one of {sorted(WRITE_TOOLS)}; resource 1-100 chars.")
+            if not 0 < len(args["reason"]) <= policy.max_message_chars:
+                return _deny(tier, "bad_proposal", f"reason must be 1 to {policy.max_message_chars} characters.")
+            return _allow(tier, "propose", "Proposing a fix only writes it down for a human; it changes nothing.")
         if not 0 < len(args["message"]) <= policy.max_message_chars:
             return _deny(tier, "bad_message", f"Message must be 1 to {policy.max_message_chars} characters.")
         return _allow(tier, "escalate", "Paging a human is always allowed.")
@@ -155,11 +166,12 @@ def _decide_write(policy: Policy, ctx: Context, tool: str, args: dict) -> Decisi
         return _deny("write", "freeze", f"Freeze window state is {ctx.freeze!r}: no changes, escalate instead.")
     if ctx.now >= policy.expires:
         return _deny("write", "orders_expired", "Standing orders have expired: escalate instead.")
-    order = next((o for o in policy.orders if o.alert == ctx.alert and o.action == tool), None)
-    if order is None:
+    matching = [o for o in policy.orders if o.alert == ctx.alert and o.action == tool]
+    if not matching:
         return _deny("write", "not_in_standing_orders", f"No standing order allows {tool} for {ctx.alert}.")
     resource = args[RESOURCE_ARG[tool]]
-    if resource not in order.resources:
+    order = next((o for o in matching if resource in o.resources), None)
+    if order is None:
         return _deny("write", "resource_not_allowed", f"{tool} on {resource!r} is not in the standing orders.")
     if resource != ctx.target:
         return _deny("write", "not_alert_target", f"The alert is about {ctx.target!r}, not {resource!r}.")
@@ -171,7 +183,9 @@ def _decide_write(policy: Policy, ctx: Context, tool: str, args: dict) -> Decisi
         return _deny("write", "incident_budget", f"Used all {policy.max_writes_per_incident} changes for this incident.")
     if ctx.uses_24h.get((tool, resource), 0) >= order.max_per_24h:
         return _deny("write", "daily_limit", f"{tool} on {resource} already used {order.max_per_24h} times in 24 h.")
-    return _allow("write", "standing_order", f"Standing order {ctx.alert} -> {tool} on {resource}.")
+    rule = "standing_order" if order.source == "standing order" else "precedent"
+    source = order.source[:1].upper() + order.source[1:]  # not .capitalize(): it lowercases names and timestamps
+    return _allow("write", rule, f"{source}: {ctx.alert} -> {tool} on {resource}.")
 
 
 # --- loading and pinning -------------------------------------------------------------------------------------
@@ -188,6 +202,32 @@ def pin(directory: Path = DEFAULT_POLICY_DIR) -> str:
     text = "".join(f"{file_hash(directory / name)}  {name}\n" for name in GATE_FILES)
     (directory / PIN_FILE).write_text(text, encoding="utf-8", newline="\n")
     return text
+
+
+def approve(proposal: dict, approved_by: str, approved_at: str, directory: Path = DEFAULT_POLICY_DIR) -> str:
+    """HUMAN ONLY. Turn a proposal into a precedent: append an [[order]] to precedents.toml and re-pin.
+    If the result would not load as a valid policy, the file is restored and nothing changes."""
+    path = directory / "precedents.toml"
+    before = path.read_text(encoding="utf-8")
+    q = json.dumps  # JSON string escapes are valid TOML basic-string escapes
+    lines = [
+        "",
+        "[[order]]",
+        f"alert = {q(proposal['alert'])}",
+        f"action = {q(proposal['action'])}",
+        f"resources = [{q(proposal['resource'])}]",
+        "max_per_24h = 1",
+        f"approved_by = {q(approved_by)}",
+        f"approved_at = {q(approved_at)}",
+        f"proposal = {q(proposal['id'])}",
+        f"reason = {q(proposal['reason'])}",
+    ]
+    path.write_text(before.rstrip("\n") + "\n" + "\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    try:
+        return pin(directory)
+    except PolicyIntegrityError:
+        path.write_text(before, encoding="utf-8", newline="\n")
+        raise
 
 
 def load_policy(directory: Path = DEFAULT_POLICY_DIR) -> Policy:
@@ -213,6 +253,7 @@ def _parse(directory: Path) -> Policy:
     try:
         so = tomllib.loads((directory / "standing_orders.toml").read_text(encoding="utf-8"))
         pc = tomllib.loads((directory / "postconditions.toml").read_text(encoding="utf-8"))
+        pre = tomllib.loads((directory / "precedents.toml").read_text(encoding="utf-8"))
         orders = tuple(
             Order(
                 alert=o["alert"],
@@ -223,6 +264,17 @@ def _parse(directory: Path) -> Policy:
                 value=o.get("value"),
             )
             for o in so["order"]
+        ) + tuple(
+            Order(
+                alert=o["alert"],
+                action=o["action"],
+                resources=tuple(o["resources"]),
+                max_per_24h=o["max_per_24h"],
+                flag=o.get("flag"),
+                value=o.get("value"),
+                source=f"precedent approved by {o['approved_by']} at {o['approved_at']}",
+            )
+            for o in pre.get("order", [])
         )
         policy = Policy(
             orders=orders,
@@ -249,9 +301,9 @@ def _validate(p: Policy) -> None:
     for o in p.orders:
         if o.action not in WRITE_TOOLS:
             problems.append(f"order {o.alert}: unknown action {o.action!r}")
-        if (o.alert, o.action) in seen:
+        if (o.alert, o.action, o.source) in seen:
             problems.append(f"order {o.alert}/{o.action} appears twice")
-        seen.add((o.alert, o.action))
+        seen.add((o.alert, o.action, o.source))
         if o.alert not in p.postconditions:
             problems.append(f"order {o.alert}: no postconditions, so a fix could never be verified")
         if (o.action == "set_flag") != (o.flag is not None and o.value is not None):

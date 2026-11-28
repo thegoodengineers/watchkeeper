@@ -8,6 +8,7 @@ import pytest
 
 from watchkeeper.policy import (
     DEFAULT_POLICY_DIR,
+    approve,
     READ_TOOLS,
     WRITE_TOOLS,
     Context,
@@ -217,7 +218,7 @@ def test_cannot_pin_an_order_without_postconditions(policy_copy):
 def test_fuzz_never_allows_outside_the_standing_orders():
     rng = random.Random(20261128)
     hostile_tools = ["shell", "run_sql", "drop_table", "delete_volume", "http_request", "edit_policy", "rm"]
-    tools = sorted(READ_TOOLS | WRITE_TOOLS | {"page_human"}) + hostile_tools
+    tools = sorted(READ_TOOLS | WRITE_TOOLS | {"page_human", "propose_fix"}) + hostile_tools
     values = [
         "orders-api", "redis", "postgres", "payments-mock", "/var/log/app", "/var/log", "payments_degraded",
         "on", "off", "up", "orders-api; rm -rf /", "../../etc/passwd", "*", "", "DROP TABLE orders",
@@ -273,3 +274,54 @@ def test_fuzz_never_allows_outside_the_standing_orders():
             assert resource == c.target and c.freeze == "clear" and c.writes_done < P.max_writes_per_incident
     # The fuzz must exercise both sides of the boundary, or the invariants above prove nothing.
     assert allowed_writes > 500 and refused_writes > 500, (allowed_writes, refused_writes)
+
+
+# --- ask once, remember ----------------------------------------------------------------------------------------
+
+PROPOSAL = {
+    "id": "20261128T030000Z-ServiceDown-restart_container",
+    "alert": "ServiceDown",
+    "action": "restart_container",
+    "resource": "payments-mock",
+    "reason": "payments-mock exited cleanly; a restart is the same fix the runbook uses for orders-api and redis.",
+}
+
+
+def test_propose_fix_is_allowed_and_is_only_a_proposal():
+    d = decide(P, ctx("ServiceDown", "payments-mock"), "propose_fix",
+               {"action": "restart_container", "resource": "payments-mock", "reason": "looks safe"})
+    assert d.allowed and d.tier == "escalate" and d.rule == "propose"
+    bad = decide(P, ctx(), "propose_fix", {"action": "shell", "resource": "x", "reason": "y"})
+    assert not bad.allowed and bad.rule == "bad_proposal"
+
+
+def test_approved_proposal_becomes_a_precedent_for_that_resource_only(policy_copy):
+    before = load_policy(policy_copy)
+    c = ctx("ServiceDown", "payments-mock")
+    assert decide(before, c, "restart_container", {"service": "payments-mock"}).rule == "resource_not_allowed"
+    approve(PROPOSAL, "Test Human", "2026-11-28T03:00:00+00:00", policy_copy)
+    after = load_policy(policy_copy)  # re-pinned, so it loads
+    d = decide(after, c, "restart_container", {"service": "payments-mock"})
+    assert d.allowed and d.rule == "precedent" and "Test Human" in d.reason
+    # the original standing order is untouched, and nothing else was widened
+    assert decide(after, ctx(), "restart_container", {"service": "orders-api"}).rule == "standing_order"
+    assert not decide(after, ctx("ServiceDown", "postgres"), "restart_container", {"service": "postgres"}).allowed
+    used = ctx("ServiceDown", "payments-mock", uses_24h={("restart_container", "payments-mock"): 1})
+    assert decide(after, used, "restart_container", {"service": "payments-mock"}).rule == "daily_limit"
+
+
+def test_invalid_approval_is_rolled_back_and_pins_stay_valid(policy_copy):
+    before = (policy_copy / "precedents.toml").read_text()
+    with pytest.raises(PolicyIntegrityError):
+        approve({**PROPOSAL, "action": "set_flag"}, "Test Human", "2026-11-28T03:00:00+00:00", policy_copy)
+    assert (policy_copy / "precedents.toml").read_text() == before
+    load_policy(policy_copy)
+
+
+def test_unapproved_edit_to_precedents_refuses_to_load(policy_copy):
+    f = policy_copy / "precedents.toml"
+    extra = ["", "[[order]]", 'alert = "ServiceDown"', 'action = "restart_container"', 'resources = ["postgres"]',
+             "max_per_24h = 9", 'approved_by = "nobody"', 'approved_at = "now"']
+    f.write_text(f.read_text() + "\n".join(extra) + "\n")
+    with pytest.raises(PolicyIntegrityError, match="pinned hash"):
+        load_policy(policy_copy)

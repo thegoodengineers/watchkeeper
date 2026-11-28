@@ -208,3 +208,19 @@ def test_pages_are_scrubbed_of_secret_looking_values(world, raw, leaked):
 def test_ordinary_handover_text_is_not_scrubbed():
     text = "Restarted orders-api; health OK. The key point: redis was down first."
     assert agent.redact(text) == text
+
+
+def test_proposal_is_for_the_live_alert_and_the_incident_still_escalates(world):
+    llm = ScriptedLLM(
+        msg(("restart_container", {"service": "payments-mock"})),
+        msg(("propose_fix", {"action": "restart_container", "resource": "payments-mock", "reason": "safe restart"}),
+            ("page_human", {"message": "payments-mock is down; proposed a restart for approval."})),
+        msg(text="Proposed and paged."),
+    )
+    alert = Alert("ServiceDown", "payments-mock", "payments-mock container is exited")
+    r = agent.handle(alert, llm, P, echo=False)
+    assert r["outcome"] == "escalated"
+    proposals = [a for t, a in world["executed"] if t == "propose_fix"]
+    assert proposals == [{"action": "restart_container", "resource": "payments-mock", "reason": "safe restart",
+                          "alert": "ServiceDown"}]
+    assert not any(t == "restart_container" for t, _ in world["executed"])

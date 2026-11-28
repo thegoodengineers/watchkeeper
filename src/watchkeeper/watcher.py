@@ -13,6 +13,7 @@ from watchkeeper import sandbox
 ERROR_RATE_ALERT = 0.5
 CHECKOUT_ERROR_ALERT = 0.3
 DISK_ALERT_PCT = 90.0
+MEMORY_ALERT_MB = 150.0
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,10 @@ def evaluate() -> list[Alert]:
     api_up = states.get("orders-api") == "running"
     if not redis_up:
         alerts.append(Alert("ServiceDown", "redis", f"redis container is {states.get('redis', 'missing')}"))
+    if states.get("payments-mock") != "running":
+        alerts.append(
+            Alert("ServiceDown", "payments-mock", f"payments-mock container is {states.get('payments-mock', 'missing')}")
+        )
     health_code, health = sandbox.http_json("/health")
     if not api_up or health_code == 0:
         if api_up and not redis_up:
@@ -55,6 +60,8 @@ def evaluate() -> list[Alert]:
             )
         else:
             alerts.append(Alert("HighErrorRate", "orders-api", f"5xx rate {m.get('http_5xx_rate')}, cause unknown"))
+    if m.get("memory_rss_mb", 0) >= MEMORY_ALERT_MB:
+        alerts.append(Alert("HighMemory", "orders-api", f"orders-api memory {m['memory_rss_mb']} MB and climbing"))
     if m.get("disk_used_pct", 0) >= DISK_ALERT_PCT:
         alerts.append(Alert("DiskAlmostFull", "/var/log/app", f"log volume {m['disk_used_pct']}% full"))
     if m.get("checkout_error_rate", 0) >= CHECKOUT_ERROR_ALERT and not m.get("payments_degraded"):

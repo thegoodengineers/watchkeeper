@@ -42,6 +42,8 @@ How you work:
    verification fails, the change has already been undone automatically. Do not repeat a failed fix.
 4. If you cannot fix the problem, the runbook does not cover it, or anything is unclear or contradictory, call
    page_human with a short, specific handover: what you saw, what you did, what you suggest.
+   If a fix seems clearly right but the policy refuses it because no standing order covers it, you may also call
+   propose_fix so a human can decide whether to allow it in future. Never try to get the fix applied another way.
 5. When the incident is verified fixed, or after you have paged a human, stop calling tools and write a summary of
    at most three sentences.
 
@@ -66,6 +68,8 @@ DESCRIPTIONS = {
     "clear_rotated_logs": "Delete rotated log files (app.log.N) under a log path. The live log is kept.",
     "set_flag": "Set a feature flag on a service, for example the payments_degraded circuit breaker.",
     "page_human": "Page the on-call human with a handover message. Use when you cannot fix it or a human must know.",
+    "propose_fix": "Write down a fix you believe is right but the standing orders do not allow, so a human can approve"
+    " it for next time. Changes nothing now. Always page a human as well.",
 }
 
 
@@ -305,7 +309,12 @@ def _run_call(call, alert: Alert, ctx: Context, policy: Policy, trace: Trace, po
         trace.emit("recheck", active=active, when=f"before {call.name}")
         if not active:
             return _result(call.id, "Not applied: re-check shows the alert has cleared. No change needed.")
-    args = {"message": redact(call.input["message"])} if call.name == "page_human" else call.input
+    if call.name == "page_human":
+        args = {"message": redact(call.input["message"])}
+    elif call.name == "propose_fix":  # the alert comes from the live incident, never from the model
+        args = {**call.input, "reason": redact(call.input["reason"]), "alert": alert.alert}
+    else:
+        args = call.input
     result = _wait_or_kill(pool, tools.execute, d, call.name, args)
     trace.emit("tool", tool=call.name, args=args, ok=result["ok"], output=result["output"])
     if call.name == "page_human" and result["ok"]:

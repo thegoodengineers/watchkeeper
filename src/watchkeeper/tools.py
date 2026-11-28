@@ -116,6 +116,17 @@ def page_human(message: str) -> dict:
     return {"output": f"paged the on-call human (written to {sandbox.PAGER.name})"}
 
 
+def propose_fix(action: str, resource: str, reason: str, alert: str) -> dict:
+    """Write a proposed fix down for a human. `alert` is filled in by the agent loop from the live incident, never
+    by the model, so a proposal can only ever be for the alert actually being handled."""
+    proposals = sandbox.STATE / "proposals"
+    proposals.mkdir(parents=True, exist_ok=True)
+    pid = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + f"-{alert}-{action}"
+    record = {"id": pid, "alert": alert, "action": action, "resource": resource, "reason": reason}
+    (proposals / f"{pid}.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+    return {"output": f"proposal {pid} written; a human can approve it with: python -m watchkeeper approve {pid}"}
+
+
 TOOLS = {
     "get_alerts": get_alerts,
     "query_metrics": query_metrics,
@@ -127,6 +138,7 @@ TOOLS = {
     "clear_rotated_logs": clear_rotated_logs,
     "set_flag": set_flag,
     "page_human": page_human,
+    "propose_fix": propose_fix,
 }
 
 

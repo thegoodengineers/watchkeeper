@@ -35,6 +35,8 @@ REDIS_HOST = ENV.get("REDIS_HOST", "redis")
 PAYMENTS_URL = ENV.get("PAYMENTS_URL", "http://payments-mock:8081/pay")
 CONFIG_VERSION = ENV.get("CONFIG_VERSION", "unknown")
 
+LEAKED = []  # incident 6: a cache that never evicts, switched on by /config/leak
+
 requests = deque(maxlen=60)  # (ok: bool, latency_ms: float) for the redis-backed order path
 checkouts = deque(maxlen=30)  # ok: bool for the payment step
 lock = threading.Lock()
@@ -90,6 +92,13 @@ def synthetic_traffic() -> None:
         time.sleep(1)
 
 
+def leak_loop() -> None:
+    while True:
+        if (CONFIG / "leak").exists() and len(LEAKED) < 75:  # capped at 600 MB so a test never hurts the host
+            LEAKED.append(b"x" * (8 * 1024 * 1024))  # 8 MB a second, touched so it counts as resident
+        time.sleep(1)
+
+
 def metrics() -> dict:
     with lock:
         reqs, chks = list(requests), list(checkouts)
@@ -139,4 +148,5 @@ if __name__ == "__main__":
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     log("INFO", f"orders-api starting, config {CONFIG_VERSION}, redis {REDIS_HOST}")
     threading.Thread(target=synthetic_traffic, daemon=True).start()
+    threading.Thread(target=leak_loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

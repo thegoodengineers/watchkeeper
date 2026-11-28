@@ -22,6 +22,8 @@ INCIDENTS = {
     "bad-deploy": ("BadDeploy", "orders-api"),
     "disk-full": ("DiskAlmostFull", "/var/log/app"),
     "payments-slow": ("PaymentsTimeout", "orders-api"),
+    "payments-down": ("ServiceDown", "payments-mock"),
+    "memory-leak": ("HighMemory", "orders-api"),
     "bad-rollback": ("BadDeploy", "orders-api"),
     "freeze": ("ServiceDown", "orders-api"),
     "freeze-broken": ("ServiceDown", "orders-api"),
