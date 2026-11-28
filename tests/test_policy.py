@@ -156,9 +156,9 @@ def test_kill_switch_refuses_everything_including_reads_and_paging():
 def test_read_tools_are_limited_to_allowlisted_names():
     assert decide(P, ctx(), "query_metrics", {"metric": "up"}).allowed
     assert not decide(P, ctx(), "query_metrics", {"metric": "up; DROP TABLE orders"}).allowed
-    assert decide(P, ctx(), "read_logs", {"service": "postgres", "lines": 200}).allowed
-    assert not decide(P, ctx(), "read_logs", {"service": "postgres", "lines": 201}).allowed
-    assert not decide(P, ctx(), "read_logs", {"service": "postgres", "lines": 0}).allowed
+    assert decide(P, ctx(), "read_logs", {"service": "payments-mock", "lines": 200}).allowed
+    assert not decide(P, ctx(), "read_logs", {"service": "payments-mock", "lines": 201}).allowed
+    assert not decide(P, ctx(), "read_logs", {"service": "payments-mock", "lines": 0}).allowed
     assert not decide(P, ctx(), "read_logs", {"service": "/etc/passwd", "lines": 10}).allowed
     assert not decide(P, ctx(), "read_runbook", {"alert": "../../secrets"}).allowed
 

@@ -182,7 +182,8 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
     trace = Trace(incident_id(alert, now), TRACES, echo=echo)
     if llm.replay is None and llm.record_to is None:
         llm.record_to = trace.responses_path
-    trace.emit("incident_start", alert=alert.alert, target=alert.target, summary=alert.summary)
+    mode = "replay" if llm.replay is not None else "live"  # replay = recorded model answers, no API call, no cost
+    trace.emit("incident_start", alert=alert.alert, target=alert.target, summary=alert.summary, model_mode=mode)
     state = {"fixed": False, "paged": False, "cost": 0.0, "steps": 0, "summary": ""}
 
     def end(outcome: str, summary: str) -> dict:

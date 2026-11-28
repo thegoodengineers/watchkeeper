@@ -95,6 +95,10 @@ def header(incidents: list[list[dict]], services: dict[str, str] | None) -> Pane
         t.append(f"{name}  ")
     t.append(f"\nfixed {count('fixed')}  ·  escalated {count('escalated')}  ·  left alone {count('no_action')}"
              f"  ·  killed {count('killed')}  ·  model spend ${spend:.3f}", style="dim")
+    pending = len(list((sandbox.STATE / "proposals").glob("*.json")))
+    if pending:
+        t.append(f"   {pending} proposed fix{'es' if pending > 1 else ''} awaiting human approval "
+                 "(python -m watchkeeper proposals)", style="bold yellow")
     return Panel(t, border_style="blue")
 
 

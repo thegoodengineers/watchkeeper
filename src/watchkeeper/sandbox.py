@@ -117,6 +117,8 @@ def reset_state() -> None:
     # A fresh sandbox is a fresh environment, so its 24-hour action counts start at zero. The kill switch is
     # deliberately NOT cleared here: only a human clears it, with `python -m watchkeeper kill --clear`.
     (STATE / "usage.json").unlink(missing_ok=True)
+    for f in (STATE / "proposals").glob("*.json"):  # pending proposals belong to the environment that raised them
+        f.unlink()
 
 
 def wait_healthy(timeout: float = 90) -> bool:

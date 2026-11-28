@@ -112,6 +112,16 @@ Alert → re-check it is still real → investigate with read tools → propose 
 standing orders, in code) → re-check → act → **verify** against pinned postconditions → close, or **undo** and
 **page a human**. Details: [AGENT.md](AGENT.md). Safety: [SAFETY.md](SAFETY.md).
 
+## Troubleshooting
+
+- **`docker` not found / `Docker is not installed or not on PATH`:** start Docker Desktop (or the Docker daemon) and
+  open a new terminal. `docker compose version` must print a version.
+- **Port 18080 in use:** the sandbox publishes orders-api on `127.0.0.1:18080`; stop whatever else uses it.
+- **Windows: "DLL load failed ... An Application Control policy has blocked this file":** Smart App Control is
+  blocking a compiled part of the model SDK in a new virtual environment. Replay mode (`demo`, `run --replay`)
+  does not load the SDK and still works; for live mode use your main Python environment, WSL, or Linux/macOS.
+- **The kill switch is set:** `python -m watchkeeper kill --clear` re-arms it. Watchkeeper never clears it itself.
+
 ## Tests
 
 ```bash

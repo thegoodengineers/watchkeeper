@@ -5,7 +5,7 @@ verified fix or a page to a human."""
 import json
 
 import pytest
-from watchkeeper.llm import BetaMessage
+from watchkeeper.llm import message_from_dict
 
 from watchkeeper import agent, tools
 from watchkeeper.policy import load_policy
@@ -20,7 +20,7 @@ def msg(*calls, text=""):
     content += [
         {"type": "tool_use", "id": f"tu_{i}_{name}", "name": name, "input": inp} for i, (name, inp) in enumerate(calls)
     ]
-    return BetaMessage.model_validate(
+    return message_from_dict(
         {
             "id": "msg_test",
             "type": "message",
