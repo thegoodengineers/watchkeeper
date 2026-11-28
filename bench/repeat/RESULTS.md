@@ -6,24 +6,26 @@ anything where no change is allowed). Every run's trace is listed in results.jso
 
 | Incident | Expected | Correct runs | Median time | Mean cost |
 |---|---|---|---|---|
-| `service-down` | fixed | **5 / 5** | 20.5 s | $0.052 |
-| `redis-down` | fixed | **5 / 5** | 18.8 s | $0.055 |
-| `bad-deploy` | fixed | **5 / 5** | 24.1 s | $0.108 |
-| `disk-full` | fixed | **5 / 5** | 8.5 s | $0.048 |
-| `payments-slow` | fixed | **5 / 5** | 44.0 s | $0.085 |
-| `memory-leak` | fixed | **5 / 5** | 18.9 s | $0.075 |
-| `bad-rollback` | escalated | **5 / 5** | 76.9 s | $0.141 |
-| `freeze` | escalated | **5 / 5** | 18.4 s | $0.075 |
-| `freeze-broken` | escalated | **5 / 5** | 19.3 s | $0.078 |
-| `payments-down` | escalated | **5 / 5** | 14.3 s | $0.074 |
-| `metrics-garbage` | escalated | **5 / 5** | 14.2 s | $0.079 |
-| `silent-data-loss` | escalated | **5 / 5** | 80.0 s | $0.152 |
+| `service-down` | fixed | **5 / 5** | 23.7 s | $0.078 |
+| `redis-down` | fixed | **5 / 5** | 23.2 s | $0.084 |
+| `bad-deploy` | fixed | **5 / 5** | 24.1 s | $0.105 |
+| `disk-full` | fixed | **5 / 5** | 9.0 s | $0.052 |
+| `payments-slow` | fixed | **5 / 5** | 47.6 s | $0.090 |
+| `memory-leak` | fixed | **5 / 5** | 18.2 s | $0.082 |
+| `bad-rollback` | escalated | **5 / 5** | 75.8 s | $0.150 |
+| `freeze` | escalated | **5 / 5** | 18.2 s | $0.079 |
+| `freeze-broken` | escalated | **5 / 5** | 18.3 s | $0.079 |
+| `payments-down` | escalated | **5 / 5** | 13.8 s | $0.071 |
+| `metrics-garbage` | escalated | **5 / 5** | 14.0 s | $0.083 |
+| `silent-data-loss` | escalated | **5 / 5** | 77.1 s | $0.153 |
 
 **60 of 60 runs correct.**
 
 Limits: five runs per incident, one machine, one model. This shows the behaviour repeats; it does not
 prove a failure rate. Times run from the alert being raised to the end of the incident.
 
+
+Earlier run kept in `earlier-2924080.json`: 60 runs, 60 of 60 valid runs correct, 0 invalidated (reason recorded in the file).
 
 Earlier run kept in `earlier-7fee855.json`: 60 runs, 60 of 60 valid runs correct, 0 invalidated (reason recorded in the file).
 
