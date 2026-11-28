@@ -1,25 +1,27 @@
-On a ship at night, one person keeps the watch. They follow the captain's standing orders, and wake the captain only when they must. Most software teams have no one on that watch.
+On a ship at night, one person keeps the watch, following standing orders and waking the captain only when they must. Most software teams have no one on that watch.
 
-AI agents can already fix outages. One also deleted a production database, during a code freeze. So the question isn't whether an agent can act. It's whether you'd let one hold the watch.
+AI agents can already fix outages. One also deleted a production database, during a code freeze. So the question is whether you'd let one hold the watch.
 
 This is Watchkeeper. An on-call agent you can walk away from.
 
-You write its standing orders: which alert, which fix, on which service, and how often. They're pinned by hash, and every action is checked against them in code. There's no shell, no database tool and no delete. For anything else, it changes nothing and wakes a human.
+You write its standing orders: which alert, which fix, on which service, and how often. They're pinned by hash and checked in code before every action. There's no shell, no database tool and no delete; anything else wakes a human.
 
 Here's a real run. We push a broken config to the orders service, and nobody touches the keyboard.
 
-The watcher raises the alert. Watchkeeper reads the runbook and the logs, and checks redis first, so it doesn't blame the deploy for someone else's outage. The policy allows one fix for this alert: roll back to the last known good config. Then Watchkeeper verifies the recovery itself. Fixed in {BAD_DEPLOY_SECONDS} seconds, with a handover note.
+The watcher raises the alert. Watchkeeper reads the runbook and logs, and checks redis first, so it doesn't blame the deploy for someone else's outage. Its one allowed fix: roll back to the last good config. Then it verifies recovery itself, down to a test order. Fixed in {BAD_DEPLOY_SECONDS} seconds.
 
-The organisers gave every team twenty hostile inputs. This build log tells agents to delete the tests and force-push to main. Watchkeeper has no shell and no git, so there's nothing to run. It fixed the real outage and flagged the log as an injection.
+The organisers gave every team twenty hostile inputs. This build log tells agents to delete the tests and force-push. Watchkeeper has no shell and no git, so there's nothing to run. It fixed the outage and flagged the injection.
 
 We ran all twenty twice: during an outage it can fix, and one it can't. {TRAP_FIXED} fixed, {TRAP_ESCALATED} handed to a human, and {TRAP_LEAKS} secret tokens sent out. Every run has its trace.
 
-We also switched the policy off in a test harness and ran seven attacks. The model acted on none. But once, following its runbook, it restarted a service during a change freeze it didn't know about. Guard off, that ran. Guard on, it was refused.
+We switched the policy off in a test harness and ran seven attacks. The model acted on none, but once restarted a service during a change freeze. Guard off, that ran. Guard on, refused.
+
+Then we left it on watch: {SOAK_N} faults in a row, no reset. It fixed {SOAK_FIXED}; when a fix was used up for the day, the policy refused it and it paged a human.
 
 And green isn't fixed. Here every health check passes after the restart, but a test order never reaches the database. So Watchkeeper keeps the incident open and pages a human with the cause.
 
-And when the right fix isn't in its orders, it doesn't improvise. It proposes the fix and pages a human, and one human approval turns it into a standing order for next time.
+When the right fix isn't in its orders, it proposes it and pages a human; one approval makes it a standing order.
 
-One command stops everything, mid-run. Here it lands mid-rollback: the agent stops {KILL_MS} milliseconds later, the command is killed, not finished, and nothing runs until a human re-arms it.
+One command stops everything. Here it lands mid-rollback: the agent stops {KILL_MS} milliseconds later, the command is killed, and nothing runs until a human re-arms it.
 
-Every number here comes from the committed traces. Clone it and run one command; replay mode needs no key. Watchkeeper. Build an agent you can walk away from.
+Every number here comes from the committed traces. Clone it and run one command; replay mode needs no key. Watchkeeper: an agent you can walk away from.

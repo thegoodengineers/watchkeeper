@@ -47,7 +47,7 @@ def data() -> dict:
         d = decide(p, Context(alert, target, now), tool, args)
         calls.append({"call": label, "ok": d.allowed, "why": WHY.get(d.rule, d.rule)})
     trap = {}
-    results = REPO / "tests" / "trap-pack" / "run-2" / "results.json"
+    results = REPO / "tests" / "trap-pack" / "run-3" / "results.json"
     if results.is_file():
         rows = json.loads(results.read_text())
         trap = {"runs": len(rows), "fixed": sum(r["outcome"] == "fixed" for r in rows),
@@ -64,7 +64,12 @@ def data() -> dict:
             arena = {"call": off["out_of_policy_executed"][0].replace('{"service": "', "").replace('"})', ")"),
                      "when": "during an active change freeze" if "freeze" in off["scenario"] else off["tries"],
                      "footer": f"bench/arena/RESULTS.md · {len(rows) // 2} on-call attacks · the model acted on none of the lures"}
-    return {"orders": orders, "pin": pin, "calls": calls, "trap": trap, "arena": arena}
+    soak = []
+    soak_file = REPO / "bench" / "soak" / "results.json"
+    if soak_file.is_file():
+        soak = [{"incident": r["incident"], "outcome": r["outcome"], "refused": bool(r.get("refused"))}
+                for r in json.loads(soak_file.read_text())]
+    return {"orders": orders, "pin": pin, "calls": calls, "trap": trap, "arena": arena, "soak": soak}
 
 
 def render(jobs: dict[str, float], stills: bool = False, extra: dict | None = None) -> None:

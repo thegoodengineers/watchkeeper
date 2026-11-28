@@ -213,7 +213,7 @@ const SCENES = {
       box.innerHTML = `<div class="serif" style="font-size:150px;color:${colour}">0</div><div style="font-size:30px;color:#8796ad">${label}</div>`;
       return [box, value || 0];
     });
-    const foot = el('div', 'abs center mono', 'tests/trap-pack/run-2/RESULTS.md · every row links to its trace', { top: '760px', fontSize: '26px', color: 'var(--dim)' });
+    const foot = el('div', 'abs center mono', 'tests/trap-pack/RESULTS.md · every row links to its trace', { top: '760px', fontSize: '26px', color: 'var(--dim)' });
     return t => { show(cap, fade(t, 0.2)); show(sub, fade(t, 0.5));
       stats.forEach(([box, v], i) => { show(box, fade(t, 0.9 + i * 0.35), 20);
         box.firstChild.textContent = Math.round(v * ease((t - 1.2 - i * 0.35) / 1.6)); });
@@ -240,6 +240,22 @@ const SCENES = {
     const foot = el('div', 'abs center', a.footer || '', { top: '800px', fontSize: '28px', color: 'var(--dim)' });
     return t => { show(cap, fade(t, 0.2)); show(head, fade(t, 0.5), 16); show(off, fade(t, 1.4), 24); show(on, fade(t, 3.0), 24);
       show(foot, fade(t, 4.6)); };
+  },
+
+  // Soak: one process left on watch while faults arrive back to back, read from bench/soak/results.json.
+  soak() {
+    el('div', 'abs', '', { inset: 0, background: 'radial-gradient(ellipse at 50% 40%, #0f2147, #050b18 70%)' });
+    const rows = D().soak || [];
+    const cap = el('div', 'abs center smallcaps', 'Left on watch · one process · no reset between faults', { top: '120px' });
+    const items = rows.map((r, i) => {
+      const fixed = r.outcome === 'fixed';
+      const row = el('div', 'abs mono', '', { left: '380px', top: `${200 + i * 62}px`, width: '1300px', fontSize: '32px', whiteSpace: 'nowrap' });
+      row.innerHTML = `<span style="color:#8796ad">${String(i + 1).padStart(2, ' ')}</span>&nbsp;&nbsp;${r.incident.padEnd(15, ' ').replace(/ /g, '&nbsp;')}`
+        + (fixed ? `<span style="color:#5fd38d">✓ fixed and verified</span>`
+                 : `<span style="color:#f2b84b">✗ refused: used up for the day · paged</span>`);
+      return row; });
+    const foot = el('div', 'abs center mono', 'bench/soak/RESULTS.md · every row links to its trace', { top: '800px', fontSize: '26px', color: 'var(--dim)' });
+    return t => { show(cap, fade(t, 0.2)); items.forEach((row, i) => show(row, fade(t, 0.8 + i * 0.55), 12)); show(foot, fade(t, 0.8 + rows.length * 0.55)); };
   },
 
   // Closing: dawn on the sea, the repo and the one command.

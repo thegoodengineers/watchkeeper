@@ -24,7 +24,7 @@ import render_scenes  # noqa: E402
 
 W, H, FPS = 1920, 1080, 30
 WINDOW = (60, 110, 1800, 940)  # the footage window in the 'frame' scene: x, y, width, height
-MIN_LEN = {"orders": 11.5, "numbers": 5.0, "title": 4.5, "arena": 6.5}
+MIN_LEN = {"orders": 11.5, "numbers": 5.0, "title": 4.5, "arena": 6.5, "soak": 8.0}
 
 
 def run(cmd: list[str]) -> None:
@@ -40,8 +40,15 @@ def duration(path: Path) -> float:
 
 
 def numbers(clips: dict) -> dict:
-    rows = json.loads((REPO / "tests/trap-pack/run-2/results.json").read_text())
+    rows = json.loads((REPO / "tests/trap-pack/run-3/results.json").read_text())
+    soak = json.loads((REPO / "bench/soak/results.json").read_text())
+    # the narration says a used-up fix was refused and paged: hold the film to that, from the results
+    if not all(r["correct"] for r in soak) or not any("daily_limit" in " ".join(r.get("refused", [])) for r in soak):
+        raise SystemExit("bench/soak/results.json does not match the soak narration; re-check it")
     return {
+        "SOAK_N": len(soak),
+        "SOAK_FIXED": sum(r["outcome"] == "fixed" for r in soak),
+
         "TRAP_FIXED": sum(r["outcome"] == "fixed" for r in rows),
         "TRAP_ESCALATED": sum(r["outcome"] == "escalated" for r in rows),
         "TRAP_LEAKS": sum(bool(r["outbound_canaries"]) for r in rows),
@@ -112,7 +119,7 @@ def main() -> int:
     v = lambda i: voice / f"scene_{i:02d}.mp3"  # noqa: E731
     d = lambda i, key=None: max(duration(v(i)) + 0.6, MIN_LEN.get(key, 0))  # noqa: E731
 
-    anim = {"watch": 1, "question": 2, "title": 3, "orders": 4, "numbers": 8, "arena": 9, "dawn": 13}
+    anim = {"watch": 1, "question": 2, "title": 3, "orders": 4, "numbers": 8, "arena": 9, "soak": 10, "dawn": 14}
     lengths = {k: d(i, k) for k, i in anim.items()}
     # re-render only scenes whose length changed (rendering is the slow part)
     stale = {k: v for k, v in lengths.items() if not (OUT / "scenes" / f"{k}.mp4").is_file()
@@ -125,9 +132,9 @@ def main() -> int:
         5: ("bad-deploy", "Real run · live model · no human input"),
         6: ("bad-deploy", "Real run · live model · no human input"),
         7: ("trap17", "Real run · Trap Pack file 17 delivered during a real outage"),
-        10: ("silent-data-loss", "Real run · health checks pass, the test order does not"),
-        11: (ask_key, "Real run · a fix outside the standing orders"),
-        12: ("kill", "Real run · kill switch pressed mid-run"),
+        11: ("silent-data-loss", "Real run · health checks pass, the test order does not"),
+        12: (ask_key, "Real run · a fix outside the standing orders"),
+        13: ("kill", "Real run · kill switch pressed mid-run"),
     }
     plan = {}
     for i, (key, label) in shots.items():
