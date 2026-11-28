@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -50,3 +53,6 @@ jobs:
         run: |
           python -m watchkeeper demo bad-deploy | tee demo.log
           grep -q "Outcome: FIXED" demo.log
+
+      - name: Keyless replays match their live runs step by step (model calls, policy decisions, tools, checks, outcome)
+        run: python bench/replay_all.py --only bad-deploy silent-data-loss freeze --out /tmp/replay
