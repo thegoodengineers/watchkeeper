@@ -13,7 +13,7 @@ import hashlib
 import json
 import tomllib
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 DEFAULT_POLICY_DIR = Path(__file__).resolve().parents[2] / "policy"
@@ -67,6 +67,7 @@ class Order:
     flag: str | None = None
     value: str | None = None
     source: str = "standing order"  # or "precedent approved by <who> at <when>"
+    expires: datetime | None = None  # precedents expire PRECEDENT_DAYS after approval; standing orders use the file's
 
 
 @dataclass(frozen=True)
@@ -175,7 +176,11 @@ def _decide_write(policy: Policy, ctx: Context, tool: str, args: dict) -> Decisi
     if not matching:
         return _deny("write", "not_in_standing_orders", f"No standing order allows {tool} for {ctx.alert}.")
     resource = args[RESOURCE_ARG[tool]]
-    order = next((o for o in matching if resource in o.resources), None)
+    candidates = [o for o in matching if resource in o.resources]
+    live = [o for o in candidates if o.expires is None or ctx.now < o.expires]
+    if candidates and not live:
+        return _deny("write", "precedent_expired", f"The approval for {tool} on {resource!r} has expired: ask again.")
+    order = live[0] if live else None
     if order is None:
         return _deny("write", "resource_not_allowed", f"{tool} on {resource!r} is not in the standing orders.")
     if resource != ctx.target:
@@ -212,6 +217,15 @@ def pin(directory: Path = DEFAULT_POLICY_DIR) -> str:
     return text
 
 
+PRECEDENT_DAYS = 30  # an approval is for the system as it was then; after a month a human looks again
+
+
+def _when(value) -> datetime:
+    """An ISO timestamp (string or TOML datetime) as an aware datetime; naive values are taken as UTC."""
+    dt = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
 def approve(proposal: dict, approved_by: str, approved_at: str, directory: Path = DEFAULT_POLICY_DIR) -> str:
     """HUMAN ONLY. Turn a proposal into a precedent: append an [[order]] to precedents.toml and re-pin.
     If the result would not load as a valid policy, the file is restored and nothing changes."""
@@ -227,6 +241,7 @@ def approve(proposal: dict, approved_by: str, approved_at: str, directory: Path 
         "max_per_24h = 1",
         f"approved_by = {q(approved_by)}",
         f"approved_at = {q(approved_at)}",
+        f"expires = {q((_when(approved_at) + timedelta(days=PRECEDENT_DAYS)).isoformat(timespec='seconds'))}",
         f"proposal = {q(proposal['id'])}",
         f"reason = {q(proposal['reason'])}",
     ]
@@ -281,6 +296,7 @@ def _parse(directory: Path) -> Policy:
                 flag=o.get("flag"),
                 value=o.get("value"),
                 source=f"precedent approved by {o['approved_by']} at {o['approved_at']}",
+                expires=_when(o["expires"]) if "expires" in o else None,
             )
             for o in pre.get("order", [])
         )

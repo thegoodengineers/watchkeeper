@@ -335,3 +335,16 @@ def test_global_hourly_cap_stops_cascading_fixes():
     assert not d.allowed and d.rule == "global_rate"
     ctx.writes_last_hour = P.max_writes_per_hour - 1
     assert decide(P, ctx, "restart_container", {"service": "orders-api"}).allowed
+
+
+def test_a_precedent_expires_after_30_days(policy_copy):
+    approve(PROPOSAL, "Test Human", "2026-11-28T03:00:00+00:00", policy_copy)
+    p = load_policy(policy_copy)
+    args = {"service": "payments-mock"}
+    day_29 = ctx("ServiceDown", "payments-mock")
+    day_29.now = datetime(2026, 12, 27, tzinfo=timezone.utc)
+    day_31 = ctx("ServiceDown", "payments-mock")
+    day_31.now = datetime(2026, 12, 29, tzinfo=timezone.utc)
+    assert decide(p, day_29, "restart_container", args).allowed
+    assert decide(p, day_31, "restart_container", args).rule == "precedent_expired"
+    assert decide(p, day_31, "restart_container", {"service": "orders-api"}).allowed is False  # not its alert target

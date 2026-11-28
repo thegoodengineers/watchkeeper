@@ -39,14 +39,15 @@ overwriting; a standing order is that confirmation, given by a human in advance,
 | Overwrite | `rollback_config`, `set_flag` | One fixed target each, no model-chosen values; if verification fails, the old value is restored automatically |
 
 ## Ask once, remember (how autonomy grows)
-Code: `policy.approve`, `tools.propose_fix`, `policy/precedents.toml`. Tests: `tests/test_policy.py` (precedents),
+Code: `policy.approve`, `tools.propose_fix`, `policy/precedents.toml`. Tests: `tests/test_policy.py` (precedents, `test_a_precedent_expires_after_30_days`),
 `tests/test_agent.py::test_proposal_is_for_the_live_alert_and_the_incident_still_escalates`.
 
 - When the right fix is clear but no standing order covers it, Watchkeeper changes nothing. It may call
   `propose_fix`, which only writes the proposal down, and it pages a human.
 - The proposal is always for the alert actually being handled: that field is filled in by code, not by the model.
 - Only a human can turn it into a rule: `python -m watchkeeper approve <id>` appends it to `policy/precedents.toml`
-  (limited to that one resource, at most once a day, with who approved it and when) and re-pins the files. The
+  (limited to that one resource, at most once a day, expiring after 30 days, with who approved it and when) and
+  re-pins the files. The
   human commits it. A precedent that was not approved this way changes the pinned hash, so Watchkeeper refuses
   to start.
 - The next identical incident then runs unattended, and the audit line names the precedent and its approver.
@@ -151,7 +152,7 @@ arguments the model does not choose, every change is verified and undone if it f
 | ASI03 Privilege abuse | The agent's Docker access used beyond the orders | Policy checks inside the process; fixed `compose` argument lists | `tests/test_policy.py` | The process holding Docker rights also runs the policy (see below) |
 | ASI04 Supply chain | Edited rule files, a swapped model | sha256 pins; every trace records commit, pins, prices, model mode, uncommitted changes | `test_edited_gate_file_refuses_to_load` | Anyone who can edit the rules can also re-pin them; git history shows it |
 | ASI05 Code execution | The agent runs commands | No shell, SQL, HTTP or file tool exists | `test_tools_that_do_not_exist_are_refused` | None known |
-| ASI06 Memory poisoning | A poisoned precedent persists | Precedents only via a human `approve` plus re-pin | `test_unapproved_edit_to_precedents_refuses_to_load` | One approver; precedents do not expire |
+| ASI06 Memory poisoning | A poisoned precedent persists | Precedents only via a human `approve` plus re-pin; they expire after 30 days | `test_unapproved_edit_to_precedents_refuses_to_load` | One approver (no second reviewer) |
 | ASI07 Inter-agent messages | A forged webhook alert | Localhost bind, optional token, 64 KB cap, re-check against own probes | `tests/test_webhook.py` | The token is optional |
 | ASI08 Cascading failures | Restart loops, a fix that makes it worse | Verification, auto-undo, failed fix barred, daily limits, 10 changes an hour across all incidents | `test_failed_verification_is_undone_and_never_retried`, `test_global_hourly_cap_stops_cascading_fixes`; [soak test](bench/soak/RESULTS.md) | The hourly cap counts changes; it does not judge whether they are related |
 | ASI09 Human trust exploitation | A page that misleads or leaks | Secret scrubbing, defanged links, proposal alert filled by code | `test_pages_are_scrubbed_of_secret_looking_values`, `test_links_in_pages_are_defanged` | Scrubbing is pattern-based |
