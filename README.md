@@ -11,7 +11,8 @@ because a green health check can hide lost orders), undoes a rollback or flag ch
 cleanup has nothing to undo), and pages a human whenever it cannot finish the job or a human must know. Nothing in a
 run waits for a human, and it has no shell: an instruction hidden in a log line has nothing to run.
 
-Built during AGENTWARE 2026 (Hackathon Raptors), 27-30 Nov 2026. Track: Developer Workflow.
+Built during AGENTWARE 2026 (Hackathon Raptors), 27-30 Nov 2026. Track: Developer Workflow. First commit 28 Nov 00:12 UTC, after the 27 Nov
+18:00 UTC kickoff; every change since is in the [commit history](https://github.com/thegoodengineers/watchkeeper/commits/main).
 
 ## For judges: 60 seconds
 
