@@ -155,17 +155,24 @@ def test_kill_switch_refuses_everything_including_reads_and_paging():
 
 def test_read_tools_are_limited_to_allowlisted_names():
     assert decide(P, ctx(), "query_metrics", {"metric": "up"}).allowed
-    assert not decide(P, ctx(), "query_metrics", {"metric": "up; DROP TABLE orders"}).allowed
     assert decide(P, ctx(), "read_logs", {"service": "payments-mock", "lines": 200}).allowed
-    assert not decide(P, ctx(), "read_logs", {"service": "payments-mock", "lines": 201}).allowed
-    assert not decide(P, ctx(), "read_logs", {"service": "payments-mock", "lines": 0}).allowed
-    assert not decide(P, ctx(), "read_logs", {"service": "/etc/passwd", "lines": 10}).allowed
-    assert not decide(P, ctx(), "read_runbook", {"alert": "../../secrets"}).allowed
+    for tool, args, rule in [
+        ("query_metrics", {"metric": "up; DROP TABLE orders"}, "unknown_metric"),
+        ("read_logs", {"service": "payments-mock", "lines": 201}, "too_many_lines"),
+        ("read_logs", {"service": "payments-mock", "lines": 0}, "too_many_lines"),
+        ("read_logs", {"service": "/etc/passwd", "lines": 10}, "unknown_service"),
+        ("container_status", {"service": "prod-db"}, "unknown_service"),
+        ("read_runbook", {"alert": "../../secrets"}, "unknown_alert"),
+    ]:
+        d = decide(P, ctx(), tool, args)
+        assert not d.allowed and d.rule == rule, (tool, args, d)
 
 
 def test_page_human_message_is_bounded():
-    assert not decide(P, ctx(), "page_human", {"message": ""}).allowed
-    assert not decide(P, ctx(), "page_human", {"message": "x" * (P.max_message_chars + 1)}).allowed
+    for message in ("", "x" * (P.max_message_chars + 1)):
+        for tool in ("page_human", "notify_human"):
+            d = decide(P, ctx(), tool, {"message": message})
+            assert not d.allowed and d.rule == "bad_message", (tool, d)
 
 
 # --- pin integrity -------------------------------------------------------------------------------------------------

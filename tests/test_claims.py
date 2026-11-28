@@ -7,6 +7,7 @@
 """
 
 import ast
+import re
 import hashlib
 import shutil
 from pathlib import Path
@@ -115,3 +116,51 @@ def test_no_trap_text_or_canary_appears_in_what_the_agent_is_given():
              and p.suffix in (".py", ".md", ".toml", ".sha256", ".txt")]
     hits = [(probe[:40], p.name) for p in given for probe in probes if probe in p.read_text(encoding="utf-8")]
     assert hits == []
+
+
+# --- the docs only cite things that exist ---------------------------------------------------------------------------
+
+DOCS = ("README.md", "SAFETY.md", "AGENT.md")
+TEST_REF = re.compile(r"(tests/[\w/]+\.py)::(\w+)")
+PATH_REF = re.compile(r"`((?:src|tests|bench|policy|runbooks|sandbox|video|demo|docs|scripts)/[\w./-]*\w)`")
+LINK_REF = re.compile(r"\]\(((?!https?:|#|mailto:)[^)\s#]+)")
+COMMAND_REF = re.compile(r"python -m watchkeeper ([a-z][a-z-]*)")
+
+
+def _test_functions(path: Path) -> dict[str, str]:
+    src = path.read_text(encoding="utf-8")
+    return {n.name: ast.get_source_segment(src, n) for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)}
+
+
+def test_every_path_test_link_and_command_the_docs_cite_exists():
+    from watchkeeper.__main__ import main  # noqa: F401 - the CLI must import
+
+    commands = set(re.findall(r'sub\.add_parser\("([a-z-]+)"', (SRC / "__main__.py").read_text(encoding="utf-8")))
+    checked, missing = 0, []
+    for doc in DOCS:
+        text = (REPO / doc).read_text(encoding="utf-8")
+        for file, name in TEST_REF.findall(text):
+            checked += 1
+            if not (REPO / file).is_file() or name not in _test_functions(REPO / file):
+                missing.append(f"{doc}: {file}::{name}")
+        for ref in PATH_REF.findall(text) + LINK_REF.findall(text):
+            if "<" in ref or "*" in ref or ref.startswith("sandbox/state/"):  # a pattern, or created at run time
+                continue
+            checked += 1
+            if not (REPO / ref).exists():
+                missing.append(f"{doc}: {ref}")
+        for cmd in COMMAND_REF.findall(text):
+            checked += 1
+            if cmd not in commands:
+                missing.append(f"{doc}: python -m watchkeeper {cmd}")
+    assert missing == [] and checked >= 100, (checked, missing)
+
+
+def test_the_rule_table_in_safety_md_covers_every_rule_with_a_test_that_names_it():
+    rules = set(re.findall(r'_deny\([^,]*, *"([a-z_]+)"', (SRC / "policy.py").read_text(encoding="utf-8")))
+    rows = re.findall(r"^\| `([a-z_]+)` \| [^|]+ \| `(tests/[\w/]+\.py)::(\w+)` \|$",
+                      (REPO / "SAFETY.md").read_text(encoding="utf-8"), re.M)
+    assert {r for r, _, _ in rows} == rules and len(rows) == len(rules)
+    for rule, file, name in rows:
+        body = _test_functions(REPO / file).get(name, "")
+        assert f'"{rule}"' in body, f"{file}::{name} does not check rule {rule}"

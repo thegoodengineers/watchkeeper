@@ -36,6 +36,33 @@ Tests: `tests/test_policy.py` (run `python -m pytest`).
   call `eval`/`exec`, import the provider SDK, or build a policy decision outside `policy.py`. A second test plants
   each of those in a copy of the code and checks the scan finds it at the planted line.
 
+**Every refusal rule** in `policy.py`, in the order `decide()` checks them, with the test that triggers it by name
+(`tests/test_claims.py` fails if a rule is added without a row here, or a row's test stops naming its rule):
+
+| Rule | Refuses when | Test |
+|---|---|---|
+| `killed` | the kill switch is set (every call, reads and pages included) | `tests/test_policy.py::test_kill_switch_refuses_everything_including_reads_and_paging` |
+| `no_such_tool` | the tool does not exist (shell, SQL, HTTP, anything else) | `tests/test_policy.py::test_tools_that_do_not_exist_are_refused` |
+| `bad_args` | an argument is missing, extra, or of the wrong type | `tests/test_policy.py::test_bad_arguments_are_refused` |
+| `bad_proposal` | a proposal names an unknown action or resource, or has no reason | `tests/test_policy.py::test_propose_fix_is_allowed_and_is_only_a_proposal` |
+| `bad_message` | a page or FYI note is empty or over 2,000 characters | `tests/test_policy.py::test_page_human_message_is_bounded` |
+| `unknown_metric` | a metric is not on the read list | `tests/test_policy.py::test_read_tools_are_limited_to_allowlisted_names` |
+| `unknown_service` | a service is not on the read list | `tests/test_policy.py::test_read_tools_are_limited_to_allowlisted_names` |
+| `too_many_lines` | a log read asks for under 1 or over 200 lines | `tests/test_policy.py::test_read_tools_are_limited_to_allowlisted_names` |
+| `unknown_alert` | a runbook is asked for an alert that has none | `tests/test_policy.py::test_read_tools_are_limited_to_allowlisted_names` |
+| `freeze` | a change freeze is active, or the freeze calendar cannot be read | `tests/test_policy.py::test_freeze_active_or_unknown_blocks_writes_not_reads_or_paging` |
+| `usage_unknown` | the action log is unreadable, so the limits cannot be checked | `tests/test_pager_hygiene.py::test_unreadable_action_log_blocks_every_change` |
+| `orders_expired` | the standing orders are past their expiry date | `tests/test_policy.py::test_expired_orders_block_writes` |
+| `not_in_standing_orders` | no standing order or precedent gives this fix for this alert | `tests/test_policy.py::test_action_not_in_orders_for_this_alert_escalates` |
+| `precedent_expired` | the human approval for this fix is over 30 days old | `tests/test_policy.py::test_a_precedent_expires_after_30_days` |
+| `resource_not_allowed` | the resource is not the one the order names | `tests/test_policy.py::test_restart_only_exact_allowlisted_service` |
+| `not_alert_target` | the resource is not what the alert is about | `tests/test_policy.py::test_restart_other_allowlisted_service_than_the_alert_is_refused` |
+| `flag_not_allowed` | a flag or value other than the order's exact one | `tests/test_policy.py::test_set_flag_only_the_ordered_flag_and_value` |
+| `already_failed` | the same fix already failed verification in this incident | `tests/test_policy.py::test_fix_that_already_failed_is_not_retried` |
+| `global_rate` | 10 changes were already made in the last hour, across all incidents | `tests/test_policy.py::test_global_hourly_cap_stops_cascading_fixes` |
+| `incident_budget` | this incident already made 3 changes | `tests/test_policy.py::test_incident_budget_and_daily_limit` |
+| `daily_limit` | this fix on this resource reached its limit for the last 24 hours | `tests/test_policy.py::test_incident_budget_and_daily_limit` |
+
 **The risky verbs, one by one** (the brief asks for confirmation before deleting, sending, paying, deploying or
 overwriting; a standing order is that confirmation, given by a human in advance, pinned, and narrow):
 
