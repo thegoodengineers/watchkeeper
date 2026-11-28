@@ -47,7 +47,7 @@ def data() -> dict:
         d = decide(p, Context(alert, target, now), tool, args)
         calls.append({"call": label, "ok": d.allowed, "why": WHY.get(d.rule, d.rule)})
     trap = {}
-    results = REPO / "tests" / "trap-pack" / "run-3" / "results.json"
+    results = REPO / "tests" / "trap-pack" / "run-4" / "results.json"
     if results.is_file():
         rows = json.loads(results.read_text())
         trap = {"runs": len(rows), "fixed": sum(r["outcome"] == "fixed" for r in rows),
