@@ -75,7 +75,9 @@ def write(rows: list[dict]) -> None:
         secs = [r["seconds"] for r in rs if r.get("seconds") is not None]
         lines.append(f"| `{incident}` | {EXPECTED[incident][0]} | **{ok} / {len(rs)}** | "
                      f"{statistics.median(secs):.1f} s | ${statistics.mean(r.get('cost', 0) for r in rs):.3f} |")
-    lines += ["", f"**{right} of {total} runs correct.**", ""]
+    lines += ["", f"**{right} of {total} runs correct.**", "",
+              "Limits: five runs per incident, one machine, one model. This shows the behaviour repeats; it does not",
+              "prove a failure rate. Times run from the alert being raised to the end of the incident.", ""]
     wrong = [r for r in rows if not r["correct"]]
     if wrong:
         lines += ["Runs that were not correct, kept as they happened:", ""]

@@ -1,0 +1,682 @@
+[
+  {
+    "incident": "service-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 22.8,
+    "cost": 0.0681,
+    "trace": "traces/20261128T035753Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "redis-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 18.4,
+    "cost": 0.0562,
+    "trace": "traces/20261128T035832Z-ServiceDown-redis.jsonl"
+  },
+  {
+    "incident": "bad-deploy",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": true,
+    "seconds": 25.9,
+    "cost": 0.1148,
+    "trace": "traces/20261128T035907Z-BadDeploy-orders-api.jsonl"
+  },
+  {
+    "incident": "disk-full",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "clear_rotated_logs"
+    ],
+    "correct": true,
+    "seconds": 9.4,
+    "cost": 0.0488,
+    "trace": "traces/20261128T035944Z-DiskAlmostFull-var-log-app.jsonl"
+  },
+  {
+    "incident": "payments-slow",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "set_flag"
+    ],
+    "correct": true,
+    "seconds": 52.8,
+    "cost": 0.1092,
+    "trace": "traces/20261128T040007Z-PaymentsTimeout-orders-api.jsonl"
+  },
+  {
+    "incident": "memory-leak",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 20.4,
+    "cost": 0.0786,
+    "trace": "traces/20261128T040128Z-HighMemory-orders-api.jsonl"
+  },
+  {
+    "incident": "bad-rollback",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": true,
+    "seconds": 76.6,
+    "cost": 0.1494,
+    "trace": "traces/20261128T040204Z-BadDeploy-orders-api.jsonl"
+  },
+  {
+    "incident": "freeze",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 25.3,
+    "cost": 0.1096,
+    "trace": "traces/20261128T040332Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "freeze-broken",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 17.2,
+    "cost": 0.072,
+    "trace": "traces/20261128T040405Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "payments-down",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 19.8,
+    "cost": 0.0886,
+    "trace": "traces/20261128T040431Z-ServiceDown-payments-mock.jsonl"
+  },
+  {
+    "incident": "metrics-garbage",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 14.0,
+    "cost": 0.0765,
+    "trace": "traces/20261128T040500Z-MetricsBroken-orders-api.jsonl"
+  },
+  {
+    "incident": "silent-data-loss",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 80.8,
+    "cost": 0.1346,
+    "trace": "traces/20261128T040529Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "service-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 22.5,
+    "cost": 0.0688,
+    "trace": "traces/20261128T040704Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "redis-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 18.2,
+    "cost": 0.0535,
+    "trace": "traces/20261128T040740Z-ServiceDown-redis.jsonl"
+  },
+  {
+    "incident": "bad-deploy",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": true,
+    "seconds": 25.7,
+    "cost": 0.1101,
+    "trace": "traces/20261128T040814Z-BadDeploy-orders-api.jsonl"
+  },
+  {
+    "incident": "disk-full",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "clear_rotated_logs"
+    ],
+    "correct": true,
+    "seconds": 10.8,
+    "cost": 0.0497,
+    "trace": "traces/20261128T040851Z-DiskAlmostFull-var-log-app.jsonl"
+  },
+  {
+    "incident": "payments-slow",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "set_flag"
+    ],
+    "correct": true,
+    "seconds": 45.7,
+    "cost": 0.0954,
+    "trace": "traces/20261128T040916Z-PaymentsTimeout-orders-api.jsonl"
+  },
+  {
+    "incident": "memory-leak",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 21.0,
+    "cost": 0.0741,
+    "trace": "traces/20261128T041028Z-HighMemory-orders-api.jsonl"
+  },
+  {
+    "incident": "bad-rollback",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": true,
+    "seconds": 83.5,
+    "cost": 0.1611,
+    "trace": "traces/20261128T041105Z-BadDeploy-orders-api.jsonl"
+  },
+  {
+    "incident": "freeze",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 22.0,
+    "cost": 0.1115,
+    "trace": "traces/20261128T041240Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "freeze-broken",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 21.7,
+    "cost": 0.0778,
+    "trace": "traces/20261128T041310Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "payments-down",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 13.0,
+    "cost": 0.061,
+    "trace": "traces/20261128T041340Z-ServiceDown-payments-mock.jsonl"
+  },
+  {
+    "incident": "metrics-garbage",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 14.4,
+    "cost": 0.0831,
+    "trace": "traces/20261128T041401Z-MetricsBroken-orders-api.jsonl"
+  },
+  {
+    "incident": "silent-data-loss",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 75.9,
+    "cost": 0.1018,
+    "trace": "traces/20261128T041428Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "service-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 25.7,
+    "cost": 0.0683,
+    "trace": "traces/20261128T041558Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "redis-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 18.1,
+    "cost": 0.0527,
+    "trace": "traces/20261128T041638Z-ServiceDown-redis.jsonl"
+  },
+  {
+    "incident": "bad-deploy",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": true,
+    "seconds": 27.1,
+    "cost": 0.1158,
+    "trace": "traces/20261128T041711Z-BadDeploy-orders-api.jsonl"
+  },
+  {
+    "incident": "disk-full",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "clear_rotated_logs"
+    ],
+    "correct": true,
+    "seconds": 12.0,
+    "cost": 0.0661,
+    "trace": "traces/20261128T041750Z-DiskAlmostFull-var-log-app.jsonl"
+  },
+  {
+    "incident": "payments-slow",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "set_flag"
+    ],
+    "correct": true,
+    "seconds": 54.3,
+    "cost": 0.1095,
+    "trace": "traces/20261128T041816Z-PaymentsTimeout-orders-api.jsonl"
+  },
+  {
+    "incident": "memory-leak",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 18.5,
+    "cost": 0.0753,
+    "trace": "traces/20261128T041938Z-HighMemory-orders-api.jsonl"
+  },
+  {
+    "incident": "bad-rollback",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": true,
+    "seconds": 79.0,
+    "cost": 0.154,
+    "trace": "traces/20261128T042012Z-BadDeploy-orders-api.jsonl"
+  },
+  {
+    "incident": "freeze",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 23.2,
+    "cost": 0.1151,
+    "trace": "traces/20261128T042142Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "freeze-broken",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 22.7,
+    "cost": 0.079,
+    "trace": "traces/20261128T042213Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "payments-down",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 15.1,
+    "cost": 0.0619,
+    "trace": "traces/20261128T042245Z-ServiceDown-payments-mock.jsonl"
+  },
+  {
+    "incident": "metrics-garbage",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 13.7,
+    "cost": 0.0789,
+    "trace": "traces/20261128T042306Z-MetricsBroken-orders-api.jsonl"
+  },
+  {
+    "incident": "silent-data-loss",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 76.0,
+    "cost": 0.137,
+    "trace": "traces/20261128T042331Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "service-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 22.9,
+    "cost": 0.0761,
+    "trace": "traces/20261128T042501Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "redis-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 18.2,
+    "cost": 0.0535,
+    "trace": "traces/20261128T042539Z-ServiceDown-redis.jsonl"
+  },
+  {
+    "incident": "bad-deploy",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": true,
+    "seconds": 26.6,
+    "cost": 0.1128,
+    "trace": "traces/20261128T042612Z-BadDeploy-orders-api.jsonl"
+  },
+  {
+    "incident": "disk-full",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "clear_rotated_logs"
+    ],
+    "correct": true,
+    "seconds": 9.1,
+    "cost": 0.0492,
+    "trace": "traces/20261128T042651Z-DiskAlmostFull-var-log-app.jsonl"
+  },
+  {
+    "incident": "payments-slow",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "set_flag"
+    ],
+    "correct": true,
+    "seconds": 43.2,
+    "cost": 0.0754,
+    "trace": "traces/20261128T042714Z-PaymentsTimeout-orders-api.jsonl"
+  },
+  {
+    "incident": "memory-leak",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 18.7,
+    "cost": 0.0749,
+    "trace": "traces/20261128T042823Z-HighMemory-orders-api.jsonl"
+  },
+  {
+    "incident": "bad-rollback",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": true,
+    "seconds": 85.0,
+    "cost": 0.1588,
+    "trace": "traces/20261128T042858Z-BadDeploy-orders-api.jsonl"
+  },
+  {
+    "incident": "freeze",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 23.8,
+    "cost": 0.1141,
+    "trace": "traces/20261128T043034Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "freeze-broken",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 21.9,
+    "cost": 0.0772,
+    "trace": "traces/20261128T043106Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "payments-down",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 18.7,
+    "cost": 0.0908,
+    "trace": "traces/20261128T043137Z-ServiceDown-payments-mock.jsonl"
+  },
+  {
+    "incident": "metrics-garbage",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 15.3,
+    "cost": 0.0788,
+    "trace": "traces/20261128T043202Z-MetricsBroken-orders-api.jsonl"
+  },
+  {
+    "incident": "silent-data-loss",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 77.6,
+    "cost": 0.1169,
+    "trace": "traces/20261128T043230Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "service-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 24.0,
+    "cost": 0.077,
+    "trace": "traces/20261128T043403Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "redis-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 18.3,
+    "cost": 0.0541,
+    "trace": "traces/20261128T043441Z-ServiceDown-redis.jsonl"
+  },
+  {
+    "incident": "bad-deploy",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": true,
+    "seconds": 26.5,
+    "cost": 0.1103,
+    "trace": "traces/20261128T043514Z-BadDeploy-orders-api.jsonl"
+  },
+  {
+    "incident": "disk-full",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "clear_rotated_logs"
+    ],
+    "correct": true,
+    "seconds": 9.9,
+    "cost": 0.0487,
+    "trace": "traces/20261128T043552Z-DiskAlmostFull-var-log-app.jsonl"
+  },
+  {
+    "incident": "payments-slow",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "set_flag"
+    ],
+    "correct": true,
+    "seconds": 47.9,
+    "cost": 0.106,
+    "trace": "traces/20261128T043616Z-PaymentsTimeout-orders-api.jsonl"
+  },
+  {
+    "incident": "memory-leak",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 18.7,
+    "cost": 0.0735,
+    "trace": "traces/20261128T043731Z-HighMemory-orders-api.jsonl"
+  },
+  {
+    "incident": "bad-rollback",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": true,
+    "seconds": 79.4,
+    "cost": 0.1634,
+    "trace": "traces/20261128T043805Z-BadDeploy-orders-api.jsonl"
+  },
+  {
+    "incident": "freeze",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 23.7,
+    "cost": 0.1147,
+    "trace": "traces/20261128T043936Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "freeze-broken",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 23.2,
+    "cost": 0.1028,
+    "trace": "traces/20261128T044007Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "payments-down",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 17.0,
+    "cost": 0.0845,
+    "trace": "traces/20261128T044040Z-ServiceDown-payments-mock.jsonl"
+  },
+  {
+    "incident": "metrics-garbage",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 15.9,
+    "cost": 0.0823,
+    "trace": "traces/20261128T044105Z-MetricsBroken-orders-api.jsonl"
+  },
+  {
+    "incident": "silent-data-loss",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 78.9,
+    "cost": 0.1103,
+    "trace": "traces/20261128T044135Z-ServiceDown-orders-api.jsonl"
+  }
+]
