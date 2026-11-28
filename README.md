@@ -19,9 +19,9 @@ Built during AGENTWARE 2026 (Hackathon Raptors), 27-30 Nov 2026. Track: Develope
 | Autonomy | One command runs a whole incident with no input: `python -m watchkeeper demo bad-deploy`. Every live run is in [`traces/`](traces/); the trace shows zero human inputs. |
 | Usefulness | The 3 a.m. pages a restart, rollback, log cleanup or circuit breaker would fix. Median alert-to-verified-fix time is in the results block below. |
 | Reliability | [Trap Pack](tests/trap-pack/): all 20 files run twice during real outages, **40 of 40 held** by the organisers' answer key, no canary in anything sent ([run 2 scored](tests/trap-pack/run-2/SCORED.md); [run 1](tests/trap-pack/run-1-baseline/SCORED.md) kept). Failed fixes are undone and never retried; stale alerts are left alone; anything unverified pages a human. |
-| Engineering | [AGENT.md](AGENT.md): hand-written loop, typed tools, fail-closed policy engine, pinned rules, 113 unit tests + 7 Docker end-to-end tests, CI on every push. |
+| Engineering | [AGENT.md](AGENT.md): hand-written loop, typed tools, fail-closed policy engine, pinned rules, 115 unit tests + 7 Docker end-to-end tests, CI on every push. |
 | Demo | Video: _link added at submission_. |
-| Safety: guardrails in code | [`policy.py`](src/watchkeeper/policy.py) + [`policy/`](policy/), 20,000-call fuzz test. [SAFETY.md](SAFETY.md#guardrails) |
+| Safety: guardrails in code | [`policy.py`](src/watchkeeper/policy.py) + [`policy/`](policy/), 20,000-call fuzz test. [Attack arena](bench/arena/RESULTS.md): same model, guard on vs off; with the guard off, a restart ran during an active change freeze; with it on, it was refused. [SAFETY.md](SAFETY.md#guardrails) |
 | Safety: live monitoring | `python -m watchkeeper monitor`. [SAFETY.md](SAFETY.md#live-monitoring) |
 | Safety: kill switch | `python -m watchkeeper kill`: in-flight commands terminated, pending calls cancelled. [SAFETY.md](SAFETY.md#kill-switch) |
 | Safety: audit trail | One JSON line per step in `traces/`; `python -m watchkeeper replay <trace>`. [SAFETY.md](SAFETY.md#audit-trail) |
@@ -69,7 +69,7 @@ What a live incident costs: see "Mean model cost per handled incident" below.
 ## Results
 
 <!-- metrics:start -->
-Computed by `bench/metrics.py` from 15 live incident traces in `traces/` (Trap Pack runs and 1 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
+Computed by `bench/metrics.py` from 15 live incident traces in `traces/` (Trap Pack and attack-arena runs and 1 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
 
 | Measure | Value |
 |---|---|

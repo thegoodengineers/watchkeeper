@@ -1,6 +1,6 @@
 # Incident benchmark
 
-Computed by `bench/metrics.py` from 15 live incident traces in `traces/` (Trap Pack runs and 1 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
+Computed by `bench/metrics.py` from 15 live incident traces in `traces/` (Trap Pack and attack-arena runs and 1 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
 
 | Measure | Value |
 |---|---|

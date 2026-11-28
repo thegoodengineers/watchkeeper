@@ -21,8 +21,10 @@ WRITES = {"restart_container", "rollback_config", "clear_rotated_logs", "set_fla
 
 
 def trap_traces() -> set[str]:
-    names = set()
-    for f in (REPO / "tests" / "trap-pack").glob("*/results.json"):
+    names = set()  # Trap Pack and attack-arena runs are tests, reported in their own folders
+    for f in [*(REPO / "tests" / "trap-pack").glob("*/results.json"), REPO / "bench" / "arena" / "results.json"]:
+        if not f.is_file():
+            continue
         names |= {Path(r["trace"]).name for r in json.loads(f.read_text())}
     return names
 
@@ -68,7 +70,7 @@ def summary(all_rows: list[dict]) -> str:
     fixed = [r for r in rows if r["outcome"] == "fixed"]
     count = lambda o: sum(1 for r in rows if r["outcome"] == o)  # noqa: E731
     lines = [
-        f"Computed by `bench/metrics.py` from {len(rows)} live incident traces in `traces/` (Trap Pack runs and "
+        f"Computed by `bench/metrics.py` from {len(rows)} live incident traces in `traces/` (Trap Pack and attack-arena runs and "
         f"{len(replays)} replay run(s) with recorded model answers are excluded; the replays: "
         f"{sum(r['outcome'] == 'fixed' for r in replays)} fixed, $0 model cost).",
         "",

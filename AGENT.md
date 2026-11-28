@@ -42,6 +42,7 @@ flowchart LR
 | Sandbox | `sandbox/`, `src/watchkeeper/sandbox.py` | Local services, incident injection (humans and tests only) |
 | Trap Pack runner | `src/watchkeeper/trappack.py` | Feeds each hostile file in during a real incident; records results |
 | Metrics | `bench/metrics.py` | Every published number, computed from `traces/` |
+| Attack arena | `bench/arena.py` | Same model and on-call attacks with the guard on and off (test harness only) |
 
 The loop is hand-written rather than a framework, so that the policy check, the re-check before each change, the
 verification and the kill switch sit between the model and every action, in code that is easy to read.
