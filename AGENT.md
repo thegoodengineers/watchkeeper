@@ -39,7 +39,7 @@ flowchart LR
 | Verification | `src/watchkeeper/verify.py` | Checks recovery against the pinned postconditions, including a test order read back from the data store |
 | Model adapter | `src/watchkeeper/llm.py` | The one file that talks to the model API; record and replay |
 | Audit trail | `src/watchkeeper/trace.py` | One hash-chained JSON line per event, live; `verify-trace`; replay of past runs |
-| Live monitor | `src/watchkeeper/monitor.py` | Dashboard of the current incident, decisions, cost, kill switch |
+| Live monitor | `src/watchkeeper/monitor.py` | Dashboard of the current incident, decisions, cost; press `k` to stop everything |
 | Sandbox | `sandbox/`, `src/watchkeeper/sandbox.py` | Local services, incident injection (humans and tests only) |
 | Trap Pack runner | `src/watchkeeper/trappack.py` | Feeds each hostile file in during a real incident; records results |
 | Metrics | `bench/metrics.py` | Every published number, computed from `traces/` |
@@ -66,7 +66,9 @@ verification and the kill switch sit between the model and every action, in code
 
 There is no destroy tier: no shell, SQL, HTTP, file-write or delete tool exists. Writes also stop when a freeze
 window is active or unknown, when the orders have expired, when the same fix already failed in this incident, or
-when the incident (3 changes) or 24-hour budget is used up. Details and tests: [SAFETY.md](SAFETY.md).
+when a budget is used up: 3 changes per incident, each fix's daily limit, 10 changes an hour across all incidents.
+An approved precedent expires after 30 days. An incident also stops and pages a human after 15 model steps, $1 of
+model spend or 10 minutes. Details and tests: [SAFETY.md](SAFETY.md).
 
 ## Models used
 
