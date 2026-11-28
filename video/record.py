@@ -97,8 +97,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--kill-after", type=float, help="seconds after the incident starts to press the kill switch")
     ap.add_argument("--kill-on-write", action="store_true",
-                    help="press the kill switch once the policy allows a change (lands during the docker command)")
-    ap.add_argument("--kill-delay", type=float, default=0.0, help="seconds after that approval to press it")
+                    help="press the kill switch once a change has passed its pre-change re-check (lands during the docker command)")
+    ap.add_argument("--kill-delay", type=float, default=0.0, help="seconds after that re-check to press it")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--tail", type=float, default=4.0, help="seconds to keep recording after the run ends")
     ap.add_argument("--key", help="name for this clip in video/out/clips.json (used by assemble.py)")
@@ -147,9 +147,9 @@ def main() -> int:
         if incidents and incident_end_at is None and incidents[0][-1]["type"] == "incident_end":
             incident_end_at, end_event = tick, incidents[0][-1]
         press = args.kill_after and incident_seen_at and tick - incident_seen_at >= args.kill_after
-        if args.kill_on_write and incidents:  # press once the policy has allowed a change, so it lands mid-command
+        if args.kill_on_write and incidents:  # press once the change has passed its re-check: it lands mid-command
             allowed_at = next((e["ts"] for e in incidents[0]
-                               if e["type"] == "policy" and e["allowed"] and e["tier"] == "write"), None)
+                               if e["type"] == "recheck" and e["when"] != "before starting" and e["active"]), None)
             if allowed_at:
                 from datetime import datetime
                 waited = time.time() - datetime.fromisoformat(allowed_at).timestamp()
