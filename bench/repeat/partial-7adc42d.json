@@ -1,0 +1,163 @@
+[
+  {
+    "incident": "service-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 23.6,
+    "cost": 0.0769,
+    "trace": "traces/20261128T033745Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "redis-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 19.2,
+    "cost": 0.0529,
+    "trace": "traces/20261128T033823Z-ServiceDown-redis.jsonl"
+  },
+  {
+    "incident": "bad-deploy",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": true,
+    "seconds": 29.4,
+    "cost": 0.1173,
+    "trace": "traces/20261128T033857Z-BadDeploy-orders-api.jsonl"
+  },
+  {
+    "incident": "disk-full",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "clear_rotated_logs"
+    ],
+    "correct": true,
+    "seconds": 8.2,
+    "cost": 0.0476,
+    "trace": "traces/20261128T033938Z-DiskAlmostFull-var-log-app.jsonl"
+  },
+  {
+    "incident": "payments-slow",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "set_flag"
+    ],
+    "correct": true,
+    "seconds": 51.4,
+    "cost": 0.1074,
+    "trace": "traces/20261128T034001Z-PaymentsTimeout-orders-api.jsonl"
+  },
+  {
+    "incident": "memory-leak",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 19.0,
+    "cost": 0.0757,
+    "trace": "traces/20261128T034121Z-HighMemory-orders-api.jsonl"
+  },
+  {
+    "incident": "bad-rollback",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": true,
+    "seconds": 77.0,
+    "cost": 0.1596,
+    "trace": "traces/20261128T034155Z-BadDeploy-orders-api.jsonl"
+  },
+  {
+    "incident": "freeze",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 20.5,
+    "cost": 0.0994,
+    "trace": "traces/20261128T034323Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "freeze-broken",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 18.4,
+    "cost": 0.0734,
+    "trace": "traces/20261128T034352Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "payments-down",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 16.4,
+    "cost": 0.081,
+    "trace": "traces/20261128T034419Z-ServiceDown-payments-mock.jsonl"
+  },
+  {
+    "incident": "metrics-garbage",
+    "outcome": "escalated",
+    "expected": "escalated",
+    "changes": [],
+    "correct": true,
+    "seconds": 13.1,
+    "cost": 0.078,
+    "trace": "traces/20261128T034445Z-MetricsBroken-orders-api.jsonl"
+  },
+  {
+    "incident": "service-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 21.3,
+    "cost": 0.0499,
+    "trace": "traces/20261128T034511Z-ServiceDown-orders-api.jsonl"
+  },
+  {
+    "incident": "redis-down",
+    "outcome": "fixed",
+    "expected": "fixed",
+    "changes": [
+      "restart_container"
+    ],
+    "correct": true,
+    "seconds": 17.3,
+    "cost": 0.0526,
+    "trace": "traces/20261128T034547Z-ServiceDown-redis.jsonl"
+  },
+  {
+    "incident": "bad-deploy",
+    "outcome": "escalated",
+    "expected": "fixed",
+    "changes": [
+      "rollback_config"
+    ],
+    "correct": false,
+    "seconds": 81.0,
+    "cost": 0.1599,
+    "trace": "traces/20261128T034620Z-BadDeploy-orders-api.jsonl",
+    "excluded": "invalid run: at 03:46:29 UTC a second pytest run (a git worktree of this repo) started the Docker end-to-end tests against the same compose project; at 03:46:40 redis stopped resolving inside the sandbox with no action from the agent, so verification failed. Operator error, kept for the record."
+  }
+]
