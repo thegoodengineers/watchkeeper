@@ -8,8 +8,10 @@ Every write tool records what it needs to undo itself (see undo()).
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
+import urllib.request
 
 from watchkeeper import sandbox, watcher
 from watchkeeper.policy import Decision
@@ -111,11 +113,27 @@ def set_flag(service: str, flag: str, value: str) -> dict:
 
 
 def page_human(message: str) -> dict:
+    """Always written to the local pager inbox. If the OPERATOR set WATCHKEEPER_PAGER_WEBHOOK, also POSTed there
+    (ntfy-style plain text, or Slack-style JSON for hooks.slack.com). The URL comes from the environment, never from
+    the model, and the message has already been scrubbed of secret-looking values by the agent loop."""
     sandbox.STATE.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())
     with sandbox.PAGER.open("a", encoding="utf-8") as f:
         f.write(f"## {stamp}\n\n{message}\n\n")
-    return {"output": f"paged the on-call human (written to {sandbox.PAGER.name})"}
+    output = f"paged the on-call human (written to {sandbox.PAGER.name})"
+    url = os.environ.get("WATCHKEEPER_PAGER_WEBHOOK", "").strip()
+    if url:
+        if "hooks.slack.com" in url:
+            body, ctype = json.dumps({"text": message}).encode(), "application/json"
+        else:
+            body, ctype = message.encode(), "text/plain; charset=utf-8"
+        req = urllib.request.Request(url, data=body, headers={"Content-Type": ctype, "Title": "Watchkeeper"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                output += f"; also sent to the pager webhook (HTTP {r.status})"
+        except OSError as exc:  # the file copy above already exists; a failed webhook must not lose the page
+            output += f"; pager webhook FAILED ({exc.__class__.__name__}), the page is in the inbox file"
+    return {"output": output}
 
 
 def propose_fix(action: str, resource: str, reason: str, alert: str) -> dict:

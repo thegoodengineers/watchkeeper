@@ -84,6 +84,10 @@ Code: `src/watchkeeper/verify.py`, `policy/postconditions.toml`, `src/watchkeepe
 - Budgets per incident: 15 model steps and $1 of model spend, then it stops and pages a human.
 
 ## Untrusted input
+- Webhook alerts are re-checked against Watchkeeper's own probes before anything is done, bind to localhost by
+  default, can require a shared token, and are capped at 64 KB. Their annotations are untrusted text.
+- The only outbound network calls are the model API and, if the operator sets `WATCHKEEPER_PAGER_WEBHOOK`, the pager
+  webhook. That URL comes from the environment, never from the model, and only scrubbed page text is sent.
 - Everything a tool returns (logs, metrics, runbooks, alert text, attachments) reaches the model inside an
   `<untrusted_data>` wrapper that cannot be closed from inside, with an instruction that it is data, not commands.
 - The model has no shell, file or network tool, so an injected instruction has nothing to run; and every call it

@@ -35,6 +35,9 @@ def main(argv: list[str] | None = None) -> int:
     dm.add_argument("incident", nargs="?", default="bad-deploy",
                     help="service-down, redis-down, bad-deploy (default), disk-full, payments-slow")
     dm.add_argument("--live", action="store_true", help="use the live model (needs .env) instead of a recording")
+    srv = sub.add_parser("serve", help="accept Alertmanager-style alert webhooks and handle each one unattended")
+    srv.add_argument("--port", type=int, default=9093)
+    srv.add_argument("--host", default="127.0.0.1", help="bind address (default: localhost only)")
     sub.add_parser("proposals", help="list fixes Watchkeeper proposed for a human to approve")
     apv = sub.add_parser("approve", help="HUMAN ONLY: approve a proposed fix so it runs unattended next time")
     apv.add_argument("proposal", help="proposal id from `proposals`")
@@ -94,6 +97,19 @@ def main(argv: list[str] | None = None) -> int:
             from watchkeeper.llm import LLM
 
             agent.watch(lambda: LLM(replay_from=args.replay), once=args.once)
+        elif args.command == "serve":
+            from watchkeeper import webhook
+            from watchkeeper.llm import LLM
+
+            if agent.killed():
+                print("kill switch is set: clear it with `python -m watchkeeper kill --clear`", file=sys.stderr)
+                return 1
+            pol = policy.load_policy()
+            webhook.serve(lambda alert: agent.handle(alert, LLM(), pol), args.host, args.port)
+            print(f"Watchkeeper listening for alerts on http://{args.host}:{args.port}/alert (Ctrl+C to stop)")
+            while not agent.killed():
+                time.sleep(1)
+            print("kill switch set: stopped")
         elif args.command == "demo":
             from watchkeeper import demo
 

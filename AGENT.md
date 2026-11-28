@@ -32,6 +32,7 @@ flowchart LR
 | Part | File | Job |
 |---|---|---|
 | Watcher (trigger) | `src/watchkeeper/watcher.py` | Turns container state, `/health` and `/metrics` into named alerts |
+| Webhooks | `src/watchkeeper/webhook.py` | Alertmanager-style alerts in (`serve`); pages out to an operator-set webhook |
 | Agent loop | `src/watchkeeper/agent.py` | Re-check, ask the model, policy-check every call, act, verify, undo, escalate, budgets, kill switch |
 | Policy engine | `src/watchkeeper/policy.py` + `policy/*.toml` | Fail-closed decision for every call; rules pinned by sha256 |
 | Tools | `src/watchkeeper/tools.py` | The only actions that exist; each runs only with an allowing decision |

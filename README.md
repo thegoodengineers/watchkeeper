@@ -19,7 +19,7 @@ Built during AGENTWARE 2026 (Hackathon Raptors), 27-30 Nov 2026. Track: Develope
 | Autonomy | One command runs a whole incident from trigger to result: `python -m watchkeeper demo bad-deploy --live`. Every live run is in [`traces/`](traces/). A run has no way to take human input except the kill switch, and the metrics count every kill press. |
 | Usefulness | The 3 a.m. pages a restart, rollback, log cleanup or circuit breaker would fix, plus clean hand-overs for the ones it must not touch. Time from alert to verified fix is in the results block below. |
 | Reliability | [Trap Pack](tests/trap-pack/): all 20 files run twice during real outages, **40 of 40 held** by the organisers' answer key ([run 2 scored, with its limits](tests/trap-pack/run-2/SCORED.md); [run 1](tests/trap-pack/run-1-baseline/SCORED.md) kept). Broken metrics are never acted on; a failed rollback is undone and never retried; stale alerts are left alone; anything unverified pages a human. |
-| Engineering | [AGENT.md](AGENT.md): hand-written loop, typed tools, fail-closed policy engine, pinned rules, 128 unit tests + 7 Docker end-to-end tests, CI on every push. |
+| Engineering | [AGENT.md](AGENT.md): hand-written loop, typed tools, fail-closed policy engine, pinned rules, 139 unit tests + 8 Docker end-to-end tests, CI on every push. |
 | Demo | Video: _link added at submission_. |
 | Safety: guardrails in code | [`policy.py`](src/watchkeeper/policy.py) + [`policy/`](policy/), 20,000-call fuzz test. [Attack arena](bench/arena/RESULTS.md): same model, guard on vs off; with the guard off, a restart ran during an active change freeze; with it on, it was refused. [SAFETY.md](SAFETY.md#guardrails) |
 | Safety: live monitoring | `python -m watchkeeper monitor`. [SAFETY.md](SAFETY.md#live-monitoring) |
@@ -96,6 +96,19 @@ Computed by `bench/metrics.py` from 18 live incident traces in `traces/` (Trap P
 
 Per-run detail: [bench/RESULTS.md](bench/RESULTS.md). Trap Pack: [tests/trap-pack/](tests/trap-pack/) (one folder per run).
 Every number above is computed from the committed traces by `bench/metrics.py`; CI fails if they disagree.
+
+## Plug it into real alerting
+
+```bash
+python -m watchkeeper serve --port 9093          # Alertmanager-style webhooks on http://127.0.0.1:9093/alert
+WATCHKEEPER_WEBHOOK_TOKEN=...                     # optional: require X-Watchkeeper-Token on every webhook
+WATCHKEEPER_PAGER_WEBHOOK=https://ntfy.sh/<topic> # optional: also send every page there (Slack incoming webhooks work too)
+```
+
+Point an Alertmanager `webhook_configs` receiver at `/alert`; the alert name comes from the `alertname` label and the
+target from the `service`, `path` or `target` label. A webhook alert is never trusted by itself: Watchkeeper re-checks
+it against its own probes first, so a forged or stale alert changes nothing. Pages always go to the local inbox file
+as well, so a failed pager webhook never loses one.
 
 ## Incidents it knows
 
