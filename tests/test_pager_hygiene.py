@@ -51,6 +51,26 @@ def test_after_a_verified_fix_the_agent_leaves_a_note_instead_of_a_page(world):
     assert world["paged"] == []  # nobody was woken
 
 
+def test_a_page_after_a_verified_fix_is_sent_as_an_fyi_note_by_code(world):
+    """Live runs showed the model sometimes pages after a verified stopgap fix; code, not the prompt, keeps it quiet."""
+    llm = ScriptedLLM(
+        msg(("restart_container", {"service": "orders-api"})),
+        msg(("page_human", {"message": "Restarted orders-api; verified. Please check why it exited."})),
+        msg(text="Done."),
+    )
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert r["outcome"] == "fixed"
+    assert _escalations(r) == [("agent", "fyi")] and world["paged"] == []
+    assert any(t == "notify_human" for t, _ in world["executed"])
+    assert any(e["type"] == "downgrade" for e in events(r))
+
+
+def test_a_page_before_any_fix_still_wakes_the_human(world):
+    llm = ScriptedLLM(msg(("page_human", {"message": "orders-api is down and I cannot fix it."})), msg(text="Paged."))
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert _escalations(r)[0] == ("agent", "wake") and world["paged"]
+
+
 def test_a_stopgap_fix_gets_a_follow_up_note_not_a_wake_up(world):
     alert = Alert("HighMemory", "orders-api", "orders-api uses 200 MB")
     llm = ScriptedLLM(msg(("restart_container", {"service": "orders-api"})), msg(text="Restarted as a stopgap."))

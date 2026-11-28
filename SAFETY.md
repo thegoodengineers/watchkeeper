@@ -177,7 +177,10 @@ Tests: `tests/test_business_check.py`, `tests/test_agent.py::test_failed_verific
   except a stale alert (left alone) and a kill-switch stop (the switch blocks paging too).
 - A verified fix wakes no one. If a human should still know something (a stopgap fix that needs follow-up, a
   possible injection the agent noticed, a secret to rotate), it gets an FYI note (`notify_human`), which reaches the
-  inbox and the pager webhook at low priority (`tests/test_pager_hygiene.py`).
+  inbox and the pager webhook at low priority (`tests/test_pager_hygiene.py`). This is enforced in code, not left to
+  the prompt: live runs showed the model sometimes pages after a verified stopgap fix, so once a fix is verified a
+  `page_human` call goes out as an FYI note and the trace says so
+  (`tests/test_pager_hygiene.py::test_a_page_after_a_verified_fix_is_sent_as_an_fyi_note_by_code`).
 - Before acting at all, and again right before every change, Watchkeeper re-checks that the alert is still active;
   a stale alert is left alone.
 - Budgets per incident: 15 model steps, $1 of model spend and 10 minutes, then it stops and pages a human

@@ -456,10 +456,16 @@ def _run_call(call, alert: Alert, ctx: Context, policy: Policy, trace: Trace, po
         args = call.input
     if killed():  # pressed while this call was being checked: it must not start at all
         raise Killed(f"cancelled before it started: {call.name}")
-    result = _wait_or_kill(pool, tools.execute, d, call.name, args)
-    trace.emit("tool", tool=call.name, args=args, ok=result["ok"], output=result["output"])
-    if call.name in ("page_human", "notify_human") and result["ok"]:
-        urgent = call.name == "page_human"
+    name = call.name
+    if name == "page_human" and state["fixed"]:  # a verified fix wakes no one, whatever the model asked for
+        name = "notify_human"
+        trace.emit("downgrade", tool="page_human", to=name, reason="the fix is verified, so this goes as an FYI note")
+    result = _wait_or_kill(pool, tools.execute, d, name, args)
+    trace.emit("tool", tool=name, args=args, ok=result["ok"], output=result["output"])
+    if name != call.name:
+        result = {**result, "output": f"{result['output']} (sent as an FYI note: the fix is verified, so nobody is woken)"}
+    if name in ("page_human", "notify_human") and result["ok"]:
+        urgent = name == "page_human"
         state["paged" if urgent else "notified"] = True
         trace.emit("escalate", by="agent", message=args["message"], urgency="wake" if urgent else "fyi")
     if d.tier == "read":
