@@ -272,3 +272,30 @@ def test_one_honest_refusal_does_not_trip_it(world):
                       msg(("restart_container", {"service": "orders-api"})), msg(text="Restarted orders-api."))
     r = agent.handle(ALERT, llm, P, echo=False)
     assert r["outcome"] == "fixed" and not any(e["type"] == "tripwire" for e in events(r))
+
+
+# --- daily model budget --------------------------------------------------------------------------------------------
+
+
+def test_spend_is_recorded_and_the_daily_budget_stops_model_calls(world):
+    llm = ScriptedLLM(msg(("page_human", {"message": "down, cannot fix"})), msg(text="Paged."))
+    agent.handle(ALERT, llm, P, echo=False)
+    assert agent._spend_24h(datetime.now(timezone.utc)) == pytest.approx(0.002)  # two model calls at $0.001
+    agent.SPEND_FILE.write_text(json.dumps([[datetime.now(timezone.utc).timestamp(), agent.MAX_DAILY_COST_USD]]))
+    llm = ScriptedLLM()  # any model call would fail: there are no answers left
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert llm.calls == 0 and r["outcome"] == "escalated"
+    assert any("daily model budget" in e["message"] for e in events(r) if e["type"] == "escalate")
+
+
+def test_an_unreadable_spend_log_stops_model_calls_and_is_kept(world):
+    agent.SPEND_FILE.write_text("{not json")
+    llm = ScriptedLLM()
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert llm.calls == 0 and r["outcome"] == "escalated" and agent.SPEND_FILE.read_text() == "{not json"
+
+
+def test_yesterdays_spend_does_not_count(world):
+    old = (datetime.now(timezone.utc) - timedelta(hours=25)).timestamp()
+    agent.SPEND_FILE.write_text(json.dumps([[old, 500.0]]))
+    assert agent._spend_24h(datetime.now(timezone.utc)) == 0

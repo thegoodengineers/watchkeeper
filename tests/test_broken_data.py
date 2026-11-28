@@ -56,6 +56,7 @@ def test_model_outage_pages_a_human(tmp_path, monkeypatch):
     monkeypatch.setattr(agent, "TRACES", tmp_path / "traces")
     monkeypatch.setattr(agent, "KILL_FILE", tmp_path / "KILL")
     monkeypatch.setattr(agent, "USAGE_FILE", tmp_path / "usage.json")
+    monkeypatch.setattr(agent, "SPEND_FILE", tmp_path / "spend.json")
     monkeypatch.setattr(agent, "still_active", lambda alert: True)
     monkeypatch.setattr(agent.sandbox, "freeze_state", lambda now: "clear")
     monkeypatch.setattr(tools, "execute", lambda d, tool, args: paged.append(args["message"]) or {"ok": True, "output": "paged"})

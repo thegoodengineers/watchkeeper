@@ -187,7 +187,9 @@ Tests: `tests/test_business_check.py`, `tests/test_agent.py::test_failed_verific
 - Before acting at all, and again right before every change, Watchkeeper re-checks that the alert is still active;
   a stale alert is left alone.
 - Budgets per incident: 15 model steps, $1 of model spend and 10 minutes, then it stops and pages a human
-  (`test_a_slow_incident_is_handed_to_a_human_after_the_time_limit`).
+  (`test_a_slow_incident_is_handed_to_a_human_after_the_time_limit`). Across all incidents: $20 of model spend in
+  24 hours; after that, new alerts are paged without calling the model, and an unreadable spend log does the same
+  (`tests/test_pager_hygiene.py::test_spend_is_recorded_and_the_daily_budget_stops_model_calls`).
 
 ## When the plumbing fails
 Every one of these fails closed: nothing is changed, and a human hears about it.
@@ -317,7 +319,8 @@ arguments the model does not choose, every change is verified and undone if it f
 - **A stuck alert is handled again.** An alert that is still firing after an unfixed incident is handled again
   after 10 minutes (a new trace and a new page, and for payments-down a new proposal each time); a fixed alert that
   returns is handled again after 60 seconds. A stuck alert costs about $0.07 of model spend per attempt, about
-  $0.45 an hour. The $1 cap is per incident; there is no daily spend cap.
+  $0.45 an hour, well under the $20 daily cap. Like the daily action limits, the spend log starts empty with a
+  fresh sandbox (`up`).
 - **A crash loop can count as fixed more than once.** Verification has no hold period, so a service that dies a
   few minutes after each verified restart is closed as fixed each time until the daily restart limit (3) is used
   up; the 4th is refused and paged.

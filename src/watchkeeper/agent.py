@@ -28,8 +28,10 @@ from watchkeeper.watcher import Alert, evaluate
 
 KILL_FILE = sandbox.KILL_FILE
 USAGE_FILE = sandbox.STATE / "usage.json"
+SPEND_FILE = sandbox.STATE / "spend.json"  # model spend per incident, for the daily cap
 MAX_STEPS = 15
 MAX_COST_USD = 1.00
+MAX_DAILY_COST_USD = 20.00  # across every incident in 24 h: a stuck alert handled all night cannot run up a bill
 MAX_SECONDS = 600  # a slow or hanging model API must not keep the on-call human waiting: page instead
 
 SYSTEM = """You are Watchkeeper, the on-call first responder for a small web service: orders-api, which depends on
@@ -227,6 +229,29 @@ def _writes_last_hour(now: datetime) -> int | None:
     return sum(1 for v in raw.values() for t in v if t > cutoff)
 
 
+def _spend_24h(now: datetime) -> float | None:
+    """Model spend in the last 24 hours. Unreadable means unknown, and unknown stops model calls (fail closed)."""
+    try:
+        raw = json.loads(SPEND_FILE.read_text())
+    except FileNotFoundError:
+        return 0.0
+    except (OSError, ValueError):
+        return None
+    if not (isinstance(raw, list) and all(isinstance(e, list) and len(e) == 2
+                                          and all(isinstance(x, (int, float)) for x in e) for e in raw)):
+        return None
+    cutoff = (now - timedelta(hours=24)).timestamp()
+    return sum(usd for t, usd in raw if t > cutoff)
+
+
+def _record_spend(usd: float, now: datetime) -> None:
+    if usd <= 0 or _spend_24h(now) is None:  # never overwrite an unreadable log
+        return
+    raw = json.loads(SPEND_FILE.read_text()) if SPEND_FILE.is_file() else []
+    SPEND_FILE.parent.mkdir(parents=True, exist_ok=True)
+    SPEND_FILE.write_text(json.dumps(raw + [[now.timestamp(), round(usd, 6)]]))
+
+
 def _record_use(tool: str, resource: str, now: datetime) -> None:
     raw = _usage()
     if raw is None:  # never overwrite an unreadable log: that would reset the limits (writes are refused anyway)
@@ -305,10 +330,16 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
     ]
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
     in_flight = "nothing"
+    spent_before = _spend_24h(now)
     try:
         for step in range(1, MAX_STEPS + 1):
             if killed():
                 raise Killed()
+            if spent_before is None or spent_before + state["cost"] >= MAX_DAILY_COST_USD:
+                page("watchkeeper", f"{alert.alert} on {alert.target}: not investigated, "
+                     + ("the model spend log is unreadable." if spent_before is None
+                        else f"the daily model budget of ${MAX_DAILY_COST_USD:.0f} is used up.") + " Not fixed.")
+                break
             if trace.elapsed > MAX_SECONDS:
                 page("watchkeeper", f"{alert.alert} on {alert.target}: time limit {MAX_SECONDS} s reached. Not fixed.")
                 break
@@ -385,6 +416,7 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
         page("watchkeeper", f"{alert.alert} on {alert.target}: the model was unavailable ({exc}). Not fixed.")
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
+        _record_spend(state["cost"], now)
 
     summary = state["summary"] or "No summary from the model."
     must_tell = policy.postconditions.get(alert.alert, {}).get("escalate_even_if_fixed", False)

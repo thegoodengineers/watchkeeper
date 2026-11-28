@@ -60,6 +60,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(agent, "TRACES", tmp_path / "traces")
     monkeypatch.setattr(agent, "KILL_FILE", tmp_path / "KILL")
     monkeypatch.setattr(agent, "USAGE_FILE", tmp_path / "usage.json")
+    monkeypatch.setattr(agent, "SPEND_FILE", tmp_path / "spend.json")
     monkeypatch.setattr(agent, "still_active", lambda alert: w["active"])
     monkeypatch.setattr(agent.sandbox, "freeze_state", lambda now: w["freeze"])
 
