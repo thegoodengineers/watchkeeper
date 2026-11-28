@@ -183,6 +183,20 @@ Tests: `tests/test_business_check.py`, `tests/test_agent.py::test_failed_verific
 - Budgets per incident: 15 model steps, $1 of model spend and 10 minutes, then it stops and pages a human
   (`test_a_slow_incident_is_handed_to_a_human_after_the_time_limit`).
 
+## When the plumbing fails
+Every one of these fails closed: nothing is changed, and a human hears about it.
+
+| What breaks | What Watchkeeper does | Test |
+|---|---|---|
+| The model API is down or refuses | Changes nothing, pages a human | `tests/test_broken_data.py::test_model_outage_pages_a_human` |
+| Metrics come back as garbage | Raises `MetricsBroken`, no false alerts, never "verified" on garbage | `tests/test_broken_data.py::test_garbage_metrics_raise_metrics_broken_and_no_false_alerts`, `tests/test_broken_data.py::test_verification_never_passes_on_garbage` |
+| The action log is corrupt | Refuses every change (`usage_unknown`), keeps the file for a human | `tests/test_pager_hygiene.py::test_a_corrupt_action_log_refuses_the_fix_and_is_not_overwritten` |
+| The watcher cannot read the system | Pages "cannot read the system" once an hour, keeps polling | `tests/test_pager_hygiene.py::test_a_blind_watcher_pages_once_and_keeps_trying` |
+| An incident crashes | Pages a human, the watch goes on | `tests/test_pager_hygiene.py::test_an_incident_that_crashes_does_not_end_the_watch` |
+| An incident runs too long | Stops after 10 minutes and pages | `tests/test_agent.py::test_a_slow_incident_is_handed_to_a_human_after_the_time_limit` |
+| The pager webhook is unreachable | The page is still written to the local inbox | `tests/test_webhook.py::test_unreachable_pager_webhook_still_keeps_the_page` |
+| A rule file is edited or its pin is missing | Refuses to start | `tests/test_policy.py::test_edited_gate_file_refuses_to_load`, `tests/test_policy.py::test_missing_pin_file_refuses_to_load` |
+
 ## Untrusted input
 Code: `src/watchkeeper/agent.py` (`untrusted`, `redact`), `src/watchkeeper/webhook.py`, `src/watchkeeper/policy.py`.
 Tests: `tests/test_webhook.py`; in `tests/test_agent.py`: `test_wrapper_cannot_be_closed_from_inside_in_any_case`,
