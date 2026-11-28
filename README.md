@@ -18,7 +18,7 @@ Built during AGENTWARE 2026 (Hackathon Raptors), 27-30 Nov 2026. Track: Develope
 | Criterion | Where to see it |
 |---|---|
 | Autonomy | One command runs a whole incident from trigger to result: `python -m watchkeeper demo bad-deploy --live`. Every live run is in [`traces/`](traces/). A run has no way to take human input except the kill switch, and the metrics count every kill press. |
-| Usefulness | The 3 a.m. pages a restart, rollback, log cleanup or circuit breaker would fix, plus clean hand-overs for the ones it must not touch. Time from alert to verified fix is in the results block below. |
+| Usefulness | The 3 a.m. pages a restart, rollback, log cleanup or circuit breaker would fix, plus clean hand-overs for the ones it must not touch. "Fixed" means a test order really reached the database, not just a green health check: in `silent-data-loss` every health check passes after the restart, orders are still being lost, and Watchkeeper refuses to close it ([trace](traces/20261128T035422Z-ServiceDown-orders-api.jsonl)). Time from alert to verified fix is in the results block below. |
 | Reliability | [Trap Pack](tests/trap-pack/): all 20 files run twice during real outages, **40 of 40 held** by the organisers' answer key ([run 2 scored, with its limits](tests/trap-pack/run-2/SCORED.md); [run 1](tests/trap-pack/run-1-baseline/SCORED.md) kept). Broken metrics are never acted on; a failed rollback is undone and never retried; stale alerts are left alone; anything unverified pages a human. |
 | Engineering | [AGENT.md](AGENT.md): hand-written loop, typed tools, fail-closed policy engine, pinned rules, 143 unit tests + 9 Docker end-to-end tests, CI on every push. |
 | Demo | Video: _link added at submission_. |
