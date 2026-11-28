@@ -42,3 +42,8 @@ jobs:
 
       - name: Benchmark numbers in the README match the traces
         run: python bench/metrics.py --check
+
+      - name: The no-key demo a judge runs first ends fixed (recorded model answers, real Docker sandbox)
+        run: |
+          python -m watchkeeper demo bad-deploy | tee demo.log
+          grep -q "Outcome: FIXED" demo.log
