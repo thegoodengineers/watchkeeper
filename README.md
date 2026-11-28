@@ -146,6 +146,10 @@ standing orders, in code) → re-check → act → **verify** against pinned pos
 - **Windows: "DLL load failed ... An Application Control policy has blocked this file":** Smart App Control is
   blocking a compiled part of the model SDK in a new virtual environment. Replay mode (`demo`, `run --replay`)
   does not load the SDK and still works; for live mode use your main Python environment, WSL, or Linux/macOS.
+- **Windows: `pip install` fails with "No such file or directory" under `site-packages\anthropic\types\...`:** the
+  clone is in a folder so deep that the SDK's longest file name passes Windows' 260-character path limit. Clone to a
+  shorter path (for example `C:\src\watchkeeper`) or enable Windows long paths, then run `pip install -e ".[dev]"`
+  again.
 - **The kill switch is set:** `python -m watchkeeper kill --clear` re-arms it. Watchkeeper never clears it itself.
 
 ## Tests
