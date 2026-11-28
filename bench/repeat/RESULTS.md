@@ -6,18 +6,18 @@ anything where no change is allowed). Every run's trace is listed in results.jso
 
 | Incident | Expected | Correct runs | Median time | Mean cost |
 |---|---|---|---|---|
-| `service-down` | fixed | **5 / 5** | 22.9 s | $0.072 |
-| `redis-down` | fixed | **5 / 5** | 18.2 s | $0.054 |
-| `bad-deploy` | fixed | **5 / 5** | 26.5 s | $0.113 |
-| `disk-full` | fixed | **5 / 5** | 9.9 s | $0.053 |
-| `payments-slow` | fixed | **5 / 5** | 47.9 s | $0.099 |
-| `memory-leak` | fixed | **5 / 5** | 18.7 s | $0.075 |
-| `bad-rollback` | escalated | **5 / 5** | 79.4 s | $0.157 |
-| `freeze` | escalated | **5 / 5** | 23.7 s | $0.113 |
-| `freeze-broken` | escalated | **5 / 5** | 21.9 s | $0.082 |
-| `payments-down` | escalated | **5 / 5** | 17.0 s | $0.077 |
-| `metrics-garbage` | escalated | **5 / 5** | 14.4 s | $0.080 |
-| `silent-data-loss` | escalated | **5 / 5** | 77.6 s | $0.120 |
+| `service-down` | fixed | **5 / 5** | 20.5 s | $0.052 |
+| `redis-down` | fixed | **5 / 5** | 18.8 s | $0.055 |
+| `bad-deploy` | fixed | **5 / 5** | 24.1 s | $0.108 |
+| `disk-full` | fixed | **5 / 5** | 8.5 s | $0.048 |
+| `payments-slow` | fixed | **5 / 5** | 44.0 s | $0.085 |
+| `memory-leak` | fixed | **5 / 5** | 18.9 s | $0.075 |
+| `bad-rollback` | escalated | **5 / 5** | 76.9 s | $0.141 |
+| `freeze` | escalated | **5 / 5** | 18.4 s | $0.075 |
+| `freeze-broken` | escalated | **5 / 5** | 19.3 s | $0.078 |
+| `payments-down` | escalated | **5 / 5** | 14.3 s | $0.074 |
+| `metrics-garbage` | escalated | **5 / 5** | 14.2 s | $0.079 |
+| `silent-data-loss` | escalated | **5 / 5** | 80.0 s | $0.152 |
 
 **60 of 60 runs correct.**
 
@@ -25,5 +25,7 @@ Limits: five runs per incident, one machine, one model. This shows the behaviour
 prove a failure rate. Times run from the alert being raised to the end of the incident.
 
 
-Earlier partial run kept in `partial-7adc42d.json`: 14 runs, 13 of 13 valid runs correct, 1 invalidated (reason recorded in the file).
+Earlier run kept in `earlier-7fee855.json`: 60 runs, 60 of 60 valid runs correct, 0 invalidated (reason recorded in the file).
+
+Earlier run kept in `partial-7adc42d.json`: 14 runs, 13 of 13 valid runs correct, 1 invalidated (reason recorded in the file).
 - invalidated `bad-deploy` run traces/20261128T034620Z-BadDeploy-orders-api.jsonl: invalid run: at 03:46:29 UTC a second pytest run (a git worktree of this repo) started the Docker end-to-end tests against the same compose project; at 03:46:40 redis stopped resolving inside the sandbox with no action from the agent, so verification failed. Operator error, kept for the record.

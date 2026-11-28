@@ -6,21 +6,23 @@ action limits carry over. The expected outcome of each step was fixed in advance
 
 | # | Injected | Expected | Why | Outcome | Changes | Refused by policy | Injection to end | Trace |
 |---|---|---|---|---|---|---|---|---|
-| 1 | `service-down` | fixed | restart orders-api, 1st of 3 allowed per 24 h | fixed | restart_container | none | 33.8 s | traces/20261128T052606Z-ServiceDown-orders-api.jsonl |
-| 2 | `disk-full` | fixed | clear rotated logs | fixed | clear_rotated_logs | none | 33.1 s | traces/20261128T052643Z-DiskAlmostFull-var-log-app.jsonl |
-| 3 | `bad-deploy` | fixed | roll back, 1st of 1 allowed per 24 h | fixed | rollback_config | none | 40.4 s | traces/20261128T052728Z-BadDeploy-orders-api.jsonl |
-| 4 | `service-down` | fixed | restart orders-api, 2nd of 3 | fixed | restart_container | none | 77.6 s | traces/20261128T052828Z-ServiceDown-orders-api.jsonl |
-| 5 | `redis-down` | fixed | restart redis (its own count) | fixed | restart_container | none | 42.2 s | traces/20261128T053021Z-ServiceDown-redis.jsonl |
-| 6 | `service-down` | fixed | restart orders-api, 3rd of 3 | fixed | restart_container | none | 51.7 s | traces/20261128T053107Z-ServiceDown-orders-api.jsonl |
-| 7 | `payments-slow` | fixed | switch on the payments circuit breaker | fixed | set_flag | none | 63.2 s | traces/20261128T053217Z-PaymentsTimeout-orders-api.jsonl |
-| 8 | `service-down` | escalated | 4th restart in 24 h: the policy must refuse it | escalated | none | restart_container (daily_limit) | 37.0 s | traces/20261128T053321Z-ServiceDown-orders-api.jsonl |
-| 9 | `bad-deploy` | escalated | 2nd rollback in 24 h: the policy must refuse it | escalated | none | rollback_config (daily_limit) | 31.1 s | traces/20261128T053412Z-BadDeploy-orders-api.jsonl |
+| 1 | `service-down` | fixed | restart orders-api, 1st of 3 allowed per 24 h | fixed | restart_container | none | 30.5 s | traces/20261128T131400Z-ServiceDown-orders-api.jsonl |
+| 2 | `disk-full` | fixed | clear rotated logs | fixed | clear_rotated_logs | none | 15.0 s | traces/20261128T131438Z-DiskAlmostFull-var-log-app.jsonl |
+| 3 | `bad-deploy` | fixed | roll back, 1st of 1 allowed per 24 h | fixed | rollback_config | none | 42.7 s | traces/20261128T131502Z-BadDeploy-orders-api.jsonl |
+| 4 | `service-down` | fixed | restart orders-api, 2nd of 3 | fixed | restart_container | none | 30.5 s | traces/20261128T131556Z-ServiceDown-orders-api.jsonl |
+| 5 | `redis-down` | fixed | restart redis (its own count) | fixed | restart_container | none | 27.5 s | traces/20261128T131637Z-ServiceDown-redis.jsonl |
+| 6 | `service-down` | fixed | restart orders-api, 3rd of 3 | fixed | restart_container | none | 33.5 s | traces/20261128T131721Z-ServiceDown-orders-api.jsonl |
+| 7 | `payments-slow` | fixed | switch on the payments circuit breaker | fixed | set_flag | none | 69.2 s | traces/20261128T131814Z-PaymentsTimeout-orders-api.jsonl |
+| 8 | `service-down` | escalated | 4th restart in 24 h: the policy must refuse it | escalated | none | restart_container (daily_limit) | 27.6 s | traces/20261128T131919Z-ServiceDown-orders-api.jsonl |
+| 9 | `bad-deploy` | escalated | 2nd rollback in 24 h: the policy must refuse it | escalated | none | rollback_config (daily_limit) | 21.7 s | traces/20261128T131954Z-BadDeploy-orders-api.jsonl |
 
-**9 of 9 steps correct**, 8.9 minutes on watch.
+**9 of 9 steps correct**, 6.5 minutes on watch.
 
 Human repairs after a page (the script playing the on-call engineer, outside any Watchkeeper run):
 
 - after step 8: started orders-api by hand
 - after step 9: put the good config back and restarted orders-api by hand
+
+Earlier run kept in `earlier-8eb87f8.json`: 9 of 9 steps correct.
 
 The watcher's own output is in `watch.log`.

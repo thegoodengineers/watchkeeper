@@ -137,7 +137,10 @@ def _write(rows: list[dict], seconds: float) -> None:
         lines += ["Human repairs after a page (the script playing the on-call engineer, outside any Watchkeeper run):", ""]
         lines += [f"- after step {r['n']}: {r['human_repair']}" for r in repairs]
         lines.append("")
-    lines += ["The watcher's own output is in `watch.log`.", ""]
+    for f in sorted(OUT.glob("earlier-*.json")):  # earlier runs stay visible
+        old = json.loads(f.read_text(encoding="utf-8"))
+        lines.append(f"Earlier run kept in `{f.name}`: {sum(r['correct'] for r in old)} of {len(old)} steps correct.")
+    lines += ["", "The watcher's own output is in `watch.log`.", ""]
     (OUT / "RESULTS.md").write_text("\n".join(lines), encoding="utf-8")
 
 

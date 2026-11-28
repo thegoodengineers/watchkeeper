@@ -83,10 +83,10 @@ def write(rows: list[dict]) -> None:
         lines += ["Runs that were not correct, kept as they happened:", ""]
         lines += [f"- `{r['incident']}`: {r['outcome']} (expected {r.get('expected')}), changes {r.get('changes')}, "
                   f"{r.get('trace', '')}" for r in wrong]
-    for f in sorted(OUT.glob("partial-*.json")):  # earlier, incomplete runs stay visible, never silently dropped
+    for f in sorted([*OUT.glob("earlier-*.json"), *OUT.glob("partial-*.json")]):  # earlier runs stay visible
         old = json.loads(f.read_text(encoding="utf-8"))
         bad = [r for r in old if r.get("excluded")]
-        lines += ["", f"Earlier partial run kept in `{f.name}`: {len(old)} runs, "
+        lines += ["", f"Earlier run kept in `{f.name}`: {len(old)} runs, "
                       f"{sum(r['correct'] for r in old if not r.get('excluded'))} of {len(old) - len(bad)} valid runs correct, "
                       f"{len(bad)} invalidated (reason recorded in the file)."]
         lines += [f"- invalidated `{r['incident']}` run {r.get('trace', '')}: {r['excluded']}" for r in bad]
