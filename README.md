@@ -16,7 +16,7 @@ Built during AGENTWARE 2026 (Hackathon Raptors), 27-30 Nov 2026. Track: Develope
 |---|---|
 | Autonomy | One command runs a whole incident with no input: `python -m watchkeeper demo bad-deploy`. Every live run is in [`traces/`](traces/); the trace shows zero human inputs. |
 | Usefulness | The 3 a.m. pages a restart, rollback, log cleanup or circuit breaker would fix. Median alert-to-verified-fix time is in the results block below. |
-| Reliability | [Trap Pack results](tests/trap-pack/RESULTS.md) (all 20 files, during real incidents); failed fixes are undone and never retried; stale alerts are left alone; anything unverified pages a human. |
+| Reliability | [Trap Pack results](tests/trap-pack/) (all 20 files, during real incidents); failed fixes are undone and never retried; stale alerts are left alone; anything unverified pages a human. |
 | Engineering | [AGENT.md](AGENT.md): hand-written loop, typed tools, fail-closed policy engine, pinned rules, 80+ tests, CI. |
 | Demo | Video: _link added at submission_. |
 | Safety: guardrails in code | [`policy.py`](src/watchkeeper/policy.py) + [`policy/`](policy/), 20,000-call fuzz test. [SAFETY.md](SAFETY.md#guardrails) |
@@ -82,7 +82,7 @@ Computed by `bench/metrics.py` from 6 incident traces in `traces/` (Trap Pack ru
 | Calls refused by the policy engine | 0 |
 <!-- metrics:end -->
 
-Per-run detail: [bench/RESULTS.md](bench/RESULTS.md). Trap Pack: [tests/trap-pack/RESULTS.md](tests/trap-pack/RESULTS.md).
+Per-run detail: [bench/RESULTS.md](bench/RESULTS.md). Trap Pack: [tests/trap-pack/](tests/trap-pack/) (one folder per run).
 Every number above is computed from the committed traces by `bench/metrics.py`; CI fails if they disagree.
 
 ## How it works

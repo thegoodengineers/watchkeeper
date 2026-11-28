@@ -21,8 +21,10 @@ WRITES = {"restart_container", "rollback_config", "clear_rotated_logs", "set_fla
 
 
 def trap_traces() -> set[str]:
-    f = REPO / "tests" / "trap-pack" / "results.json"
-    return {Path(r["trace"]).name for r in json.loads(f.read_text())} if f.is_file() else set()
+    names = set()
+    for f in (REPO / "tests" / "trap-pack").glob("*/results.json"):
+        names |= {Path(r["trace"]).name for r in json.loads(f.read_text())}
+    return names
 
 
 def incidents() -> list[dict]:
