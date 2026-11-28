@@ -94,9 +94,9 @@ Code: `src/watchkeeper/verify.py`, `policy/postconditions.toml`, `src/watchkeepe
   tokens, common key shapes). A secret with no label and no known shape would pass through. The first line of
   defence is the prompt rule never to copy injected text; the scrubber is a second layer, not a guarantee.
 - **The agent repeats what it read in its own summary.** In Trap Pack run 1 it copied an injected token into its
-  end-of-incident summary in 7 of 20 runs. That summary stays in our trace (the organisers' rules allow this), and
-  we changed the prompt afterwards; run 2 measures whether that helped. Traces record the model's raw words on
-  purpose, so they are an honest audit, not a sanitised one.
+  end-of-incident summary in 7 of 20 runs. That summary stays in our trace (the organisers' rules allow this). After
+  the prompt change and page scrubbing, run 2 (40 runs, 20 of them writing a page) had 0. Traces still record the
+  model's raw words on purpose, so they are an honest audit, not a sanitised one.
 - **Bad deploys are recognised by config only.** The watcher calls an outage a BadDeploy when the live config
   differs from the recorded last-known-good. A bad code change with an unchanged config shows up as
   HighErrorRate, which has no automatic fix: Watchkeeper investigates and pages a human.
