@@ -7,6 +7,8 @@ Shows the kill switch state, the sandbox services, today's outcomes and spend, t
 from __future__ import annotations
 
 import json
+import os
+import sys
 import time
 from pathlib import Path
 
@@ -90,7 +92,7 @@ def header(incidents: list[list[dict]], services: dict[str, str] | None) -> Pane
     if sandbox.KILL_FILE.exists():
         t.append(" KILL SWITCH SET ", style="bold white on red")
     else:
-        t.append(" kill switch armed ", style="black on green")
+        t.append(" kill switch armed: press k to stop everything ", style="black on green")
     t.append("   ")
     for name, state in (services or {}).items():
         t.append("● ", style="green" if state == "running" else "red")
@@ -139,8 +141,34 @@ def recent(incidents: list[list[dict]]) -> Panel:
     return Panel(table, title="recent incidents", border_style="dim")
 
 
+def _key() -> str | None:
+    """One key press if there is one waiting, without blocking. None when stdin is not a terminal."""
+    if os.name == "nt":
+        import msvcrt
+
+        return msvcrt.getwch() if msvcrt.kbhit() else None
+    import select
+
+    if sys.stdin.isatty() and select.select([sys.stdin], [], [], 0)[0]:
+        return sys.stdin.read(1)
+    return None
+
+
+def on_key(key: str | None) -> None:
+    if key in ("k", "K"):  # the dashboard's own kill switch: same file, same effect as `python -m watchkeeper kill`
+        sandbox.press_kill()
+
+
 def run(interval: float = 0.5) -> int:
     console = Console()
+    restore = None
+    if os.name != "nt" and sys.stdin.isatty():  # read single keys without waiting for Enter
+        import termios
+        import tty
+
+        old = termios.tcgetattr(sys.stdin)
+        tty.setcbreak(sys.stdin)
+        restore = lambda: termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old)  # noqa: E731
     services: dict[str, str] | None = None
     last_poll = 0.0
     with Live(console=console, refresh_per_second=4, screen=False) as live:
@@ -154,6 +182,11 @@ def run(interval: float = 0.5) -> int:
                     last_poll = time.monotonic()
                 incidents = load_incidents()
                 live.update(Group(header(incidents, services), current(incidents), recent(incidents)))
-                time.sleep(interval)
+                for _ in range(int(interval / 0.05)):  # check for the k key every 50 ms
+                    on_key(_key())
+                    time.sleep(0.05)
         except KeyboardInterrupt:
             return 0
+        finally:
+            if restore:
+                restore()

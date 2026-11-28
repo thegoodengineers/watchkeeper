@@ -111,6 +111,22 @@ target from the `service`, `path` or `target` label. A webhook alert is never tr
 it against its own probes first, so a forged or stale alert changes nothing. Pages always go to the local inbox file
 as well, so a failed pager webhook never loses one.
 
+## Point it at your own service
+
+Honest scope: Watchkeeper is built around this sandbox, and adapting it to another docker compose service is about a
+day of work, all of it in files a reviewer can read:
+
+| Change | Where | What to write |
+|---|---|---|
+| Your services | `sandbox/docker-compose.yml` | Tools run `docker compose -f` on this file, with fixed argument lists |
+| Your alerts | `src/watchkeeper/watcher.py` | Turn your health and metrics endpoints into named alerts (or send them in with `serve`) |
+| What it may fix | `policy/standing_orders.toml` | Alert, action, resources, daily limit; then `python -m watchkeeper pin-policy` and commit |
+| What "fixed" means | `policy/postconditions.toml`, `src/watchkeeper/verify.py` | Named checks per alert; add your own business check next to `order_persisted` (`sandbox.probe_order`) |
+| How to investigate | `runbooks/<Alert>.md` | Plain-language steps the agent reads first |
+
+Start with no standing orders at all: every alert then ends in a page and, where the fix is clear, a proposal. Approve
+the proposals you agree with (`python -m watchkeeper approve <id>`), and autonomy grows one reviewed rule at a time.
+
 ## Incidents it knows
 
 Inject any of these with `python -m watchkeeper chaos <name>` (or run one end to end with `demo <name>`).

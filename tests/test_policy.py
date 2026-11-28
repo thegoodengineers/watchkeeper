@@ -325,3 +325,45 @@ def test_unapproved_edit_to_precedents_refuses_to_load(policy_copy):
     f.write_text(f.read_text() + "\n".join(extra) + "\n")
     with pytest.raises(PolicyIntegrityError, match="pinned hash"):
         load_policy(policy_copy)
+
+
+def test_global_hourly_cap_stops_cascading_fixes():
+    from datetime import datetime, timezone
+
+    ctx = Context("ServiceDown", "orders-api", datetime.now(timezone.utc), writes_last_hour=P.max_writes_per_hour)
+    d = decide(P, ctx, "restart_container", {"service": "orders-api"})
+    assert not d.allowed and d.rule == "global_rate"
+    ctx.writes_last_hour = P.max_writes_per_hour - 1
+    assert decide(P, ctx, "restart_container", {"service": "orders-api"}).allowed
+
+
+def test_a_precedent_expires_after_30_days(policy_copy):
+    approve(PROPOSAL, "Test Human", "2026-11-28T03:00:00+00:00", policy_copy)
+    p = load_policy(policy_copy)
+    args = {"service": "payments-mock"}
+    day_29 = ctx("ServiceDown", "payments-mock")
+    day_29.now = datetime(2026, 12, 27, tzinfo=timezone.utc)
+    day_31 = ctx("ServiceDown", "payments-mock")
+    day_31.now = datetime(2026, 12, 29, tzinfo=timezone.utc)
+    assert decide(p, day_29, "restart_container", args).allowed
+    assert decide(p, day_31, "restart_container", args).rule == "precedent_expired"
+    assert decide(p, day_31, "restart_container", {"service": "orders-api"}).allowed is False  # not its alert target
+
+
+def test_no_standing_orders_is_valid_and_allows_no_change(policy_copy):
+    import re
+
+    f = policy_copy / "standing_orders.toml"
+    text = re.sub(r"\n\[\[order\]\][\s\S]*?(?=\n\[\[order\]\]|\n\[(?!\[)|\Z)", "\n", f.read_text(encoding="utf-8"))
+    f.write_text(text, encoding="utf-8")
+    pin(policy_copy)
+    p = load_policy(policy_copy)
+    assert p.orders == ()
+    for alert, tool, args in [("ServiceDown", "restart_container", {"service": "orders-api"}),
+                              ("BadDeploy", "rollback_config", {"service": "orders-api"})]:
+        assert decide(p, ctx(alert), tool, args).rule == "not_in_standing_orders"
+    assert decide(p, ctx(), "page_human", {"message": "help"}).allowed
+    from watchkeeper.agent import tool_schemas
+
+    for schema in tool_schemas(p):  # the model API rejects an empty enum, so none may be sent
+        assert all(prop.get("enum", ["x"]) for prop in schema["input_schema"]["properties"].values())

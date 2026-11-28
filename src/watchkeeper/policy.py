@@ -13,7 +13,7 @@ import hashlib
 import json
 import tomllib
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 DEFAULT_POLICY_DIR = Path(__file__).resolve().parents[2] / "policy"
@@ -67,6 +67,7 @@ class Order:
     flag: str | None = None
     value: str | None = None
     source: str = "standing order"  # or "precedent approved by <who> at <when>"
+    expires: datetime | None = None  # precedents expire PRECEDENT_DAYS after approval; standing orders use the file's
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,7 @@ class Policy:
     orders: tuple[Order, ...]
     expires: datetime
     max_writes_per_incident: int
+    max_writes_per_hour: int  # across all incidents: a backstop against cascading fixes
     read_services: frozenset[str]
     read_metrics: frozenset[str]
     read_runbooks: frozenset[str]
@@ -91,6 +93,7 @@ class Context:
     now: datetime
     writes_done: int = 0
     uses_24h: dict[tuple[str, str], int] = field(default_factory=dict)  # (action, resource) -> uses in last 24 h
+    writes_last_hour: int = 0  # changes made by any incident in the last hour
     failed_fixes: frozenset[tuple[str, str]] = frozenset()  # (action, resource) that already failed verify here
     freeze: str = "clear"  # "clear", "active" or "unknown"; anything but "clear" blocks writes
     killed: bool = False
@@ -139,8 +142,10 @@ def decide(policy: Policy, ctx: Context, tool: object, args: object) -> Decision
         return _decide_read(policy, tool, args)
     if tier == "escalate":
         if tool == "propose_fix":
-            if args["action"] not in WRITE_TOOLS or not 0 < len(args["resource"]) <= 100:
-                return _deny(tier, "bad_proposal", f"action must be one of {sorted(WRITE_TOOLS)}; resource 1-100 chars.")
+            known = policy.read_services | {r for o in policy.orders for r in o.resources}
+            if args["action"] not in WRITE_TOOLS or args["resource"] not in known:
+                return _deny(tier, "bad_proposal",
+                             f"action must be one of {sorted(WRITE_TOOLS)}; resource one of {sorted(known)}.")
             if not 0 < len(args["reason"]) <= policy.max_message_chars:
                 return _deny(tier, "bad_proposal", f"reason must be 1 to {policy.max_message_chars} characters.")
             return _allow(tier, "propose", "Proposing a fix only writes it down for a human; it changes nothing.")
@@ -171,7 +176,11 @@ def _decide_write(policy: Policy, ctx: Context, tool: str, args: dict) -> Decisi
     if not matching:
         return _deny("write", "not_in_standing_orders", f"No standing order allows {tool} for {ctx.alert}.")
     resource = args[RESOURCE_ARG[tool]]
-    order = next((o for o in matching if resource in o.resources), None)
+    candidates = [o for o in matching if resource in o.resources]
+    live = [o for o in candidates if o.expires is None or ctx.now < o.expires]
+    if candidates and not live:
+        return _deny("write", "precedent_expired", f"The approval for {tool} on {resource!r} has expired: ask again.")
+    order = live[0] if live else None
     if order is None:
         return _deny("write", "resource_not_allowed", f"{tool} on {resource!r} is not in the standing orders.")
     if resource != ctx.target:
@@ -180,6 +189,9 @@ def _decide_write(policy: Policy, ctx: Context, tool: str, args: dict) -> Decisi
         return _deny("write", "flag_not_allowed", f"Only {order.flag}={order.value} is allowed here.")
     if (tool, resource) in ctx.failed_fixes:
         return _deny("write", "already_failed", f"{tool} on {resource} already failed for this incident.")
+    if ctx.writes_last_hour >= policy.max_writes_per_hour:
+        return _deny("write", "global_rate", f"{policy.max_writes_per_hour} changes already made in the last hour "
+                     "across all incidents; something bigger may be wrong, so a human decides.")
     if ctx.writes_done >= policy.max_writes_per_incident:
         return _deny("write", "incident_budget", f"Used all {policy.max_writes_per_incident} changes for this incident.")
     if ctx.uses_24h.get((tool, resource), 0) >= order.max_per_24h:
@@ -205,6 +217,15 @@ def pin(directory: Path = DEFAULT_POLICY_DIR) -> str:
     return text
 
 
+PRECEDENT_DAYS = 30  # an approval is for the system as it was then; after a month a human looks again
+
+
+def _when(value) -> datetime:
+    """An ISO timestamp (string or TOML datetime) as an aware datetime; naive values are taken as UTC."""
+    dt = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
 def approve(proposal: dict, approved_by: str, approved_at: str, directory: Path = DEFAULT_POLICY_DIR) -> str:
     """HUMAN ONLY. Turn a proposal into a precedent: append an [[order]] to precedents.toml and re-pin.
     If the result would not load as a valid policy, the file is restored and nothing changes."""
@@ -220,6 +241,7 @@ def approve(proposal: dict, approved_by: str, approved_at: str, directory: Path 
         "max_per_24h = 1",
         f"approved_by = {q(approved_by)}",
         f"approved_at = {q(approved_at)}",
+        f"expires = {q((_when(approved_at) + timedelta(days=PRECEDENT_DAYS)).isoformat(timespec='seconds'))}",
         f"proposal = {q(proposal['id'])}",
         f"reason = {q(proposal['reason'])}",
     ]
@@ -264,7 +286,7 @@ def _parse(directory: Path) -> Policy:
                 flag=o.get("flag"),
                 value=o.get("value"),
             )
-            for o in so["order"]
+            for o in so.get("order", [])  # no orders is valid: nothing may be changed, every alert is paged
         ) + tuple(
             Order(
                 alert=o["alert"],
@@ -274,6 +296,7 @@ def _parse(directory: Path) -> Policy:
                 flag=o.get("flag"),
                 value=o.get("value"),
                 source=f"precedent approved by {o['approved_by']} at {o['approved_at']}",
+                expires=_when(o["expires"]) if "expires" in o else None,
             )
             for o in pre.get("order", [])
         )
@@ -281,6 +304,7 @@ def _parse(directory: Path) -> Policy:
             orders=orders,
             expires=so["expires"],
             max_writes_per_incident=so["budget"]["max_writes_per_incident"],
+            max_writes_per_hour=so["budget"]["max_writes_per_hour"],
             read_services=frozenset(so["read"]["services"]),
             read_metrics=frozenset(so["read"]["metrics"]),
             read_runbooks=frozenset(so["read"]["runbooks"]),
@@ -315,7 +339,7 @@ def _validate(p: Policy) -> None:
         unknown = set(spec.get("checks", [])) - KNOWN_CHECKS
         if not spec.get("checks") or unknown:
             problems.append(f"postconditions {alert}: checks missing or unknown {sorted(unknown)}")
-    for name in ("max_writes_per_incident", "max_log_lines", "max_message_chars"):
+    for name in ("max_writes_per_incident", "max_writes_per_hour", "max_log_lines", "max_message_chars"):
         val = getattr(p, name)
         if type(val) is not int or val < 1:
             problems.append(f"{name} must be a positive integer")

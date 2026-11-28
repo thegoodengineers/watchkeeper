@@ -92,6 +92,7 @@ output tokens.
 
 - The sandbox is three small services on one machine. The incident catalogue covers restarts, a config rollback,
   rotated-log cleanup and a payments circuit breaker; anything else is escalated, by design.
-- The trigger is Watchkeeper's own watcher, polling every 5 seconds, not an external alerting system.
+- Alerts come from Watchkeeper's own watcher (polling every 5 seconds) or, with `serve`, from Alertmanager-style
+  webhooks; every alert is re-checked against Watchkeeper's own probes before anything is done.
 - Replay mode reproduces the model's recorded answers; if the sandbox behaves differently on a judge's machine, the
   recorded answers can stop fitting and the run ends in an escalation.

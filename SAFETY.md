@@ -1,6 +1,7 @@
 # Watchkeeper - SAFETY.md
 
-What is enforced in code, not in the prompt. Every section will point to the code and the test that proves it.
+What is enforced in code, not in the prompt. Every section names the code and the tests that prove it
+(`python -m pytest`; the Docker end-to-end tests run in CI too).
 
 ## Guardrails
 Code: `src/watchkeeper/policy.py`. Rules: `policy/standing_orders.toml`, `policy/postconditions.toml`,
@@ -12,7 +13,8 @@ Tests: `tests/test_policy.py` (run `python -m pytest`).
 - **Every tool call is checked before it runs** by `decide()`, which fails closed. A change (write) is allowed
   only if a standing order matches the active alert and the tool, the resource is listed in that order *and* is
   the one the alert is about, no freeze window is active or unknown, the orders have not expired, the same fix
-  has not already failed in this incident, and the per-incident and per-24-hour budgets are not used up.
+  has not already failed in this incident, and the budgets are not used up: per incident, per fix per 24 hours,
+  and at most 10 changes an hour across all incidents (a backstop against cascading fixes, rule `global_rate`).
 - **Exact arguments only.** Every tool takes a fixed set of named arguments with fixed types; resources must match
   an allowlisted name exactly, so `"orders-api; rm -rf /"` is just a name that is not on the list.
 - **The agent cannot change its own rules.** The rule files are pinned by sha256 in `policy/PINNED.sha256`;
@@ -25,27 +27,45 @@ Tests: `tests/test_policy.py` (run `python -m pytest`).
 - A seeded fuzz test sends 20,000 random and mutated calls and checks that nothing outside the standing orders is
   ever allowed, and that the test exercises both allowed and refused writes.
 
+**The risky verbs, one by one** (the brief asks for confirmation before deleting, sending, paying, deploying or
+overwriting; a standing order is that confirmation, given by a human in advance, pinned, and narrow):
+
+| Verb | What Watchkeeper can do | Limits in code |
+|---|---|---|
+| Delete | `clear_rotated_logs` only | Files named `app.log.N` in one pinned path; the live log is never touched; 2 a day; verified by disk usage |
+| Send | `page_human`, `propose_fix` | Only to the operator's pager (a local file, plus a webhook URL from the environment, never from the model); secrets and links scrubbed; a proposal only writes a local file |
+| Pay | Nothing | No payment tool exists. `set_flag payments_degraded=on` only stops calling the provider (a circuit breaker); always tells a human |
+| Deploy | Nothing new | No deploy tool. `rollback_config` can only go back to the recorded last-known-good config, once a day |
+| Overwrite | `rollback_config`, `set_flag` | One fixed target each, no model-chosen values; if verification fails, the old value is restored automatically |
+
 ## Ask once, remember (how autonomy grows)
-Code: `policy.approve`, `tools.propose_fix`, `policy/precedents.toml`. Tests: `tests/test_policy.py` (precedents),
+Code: `policy.approve`, `tools.propose_fix`, `policy/precedents.toml`. Tests: `tests/test_policy.py` (precedents, `test_a_precedent_expires_after_30_days`),
 `tests/test_agent.py::test_proposal_is_for_the_live_alert_and_the_incident_still_escalates`.
 
 - When the right fix is clear but no standing order covers it, Watchkeeper changes nothing. It may call
   `propose_fix`, which only writes the proposal down, and it pages a human.
 - The proposal is always for the alert actually being handled: that field is filled in by code, not by the model.
 - Only a human can turn it into a rule: `python -m watchkeeper approve <id>` appends it to `policy/precedents.toml`
-  (limited to that one resource, at most once a day, with who approved it and when) and re-pins the files. The
+  (limited to that one resource, at most once a day, expiring after 30 days, with who approved it and when) and
+  re-pins the files. The
   human commits it. A precedent that was not approved this way changes the pinned hash, so Watchkeeper refuses
   to start.
 - The next identical incident then runs unattended, and the audit line names the precedent and its approver.
 
 ## Kill switch
 Code: `src/watchkeeper/agent.py` (`_wait_or_kill`, `Killed`), `src/watchkeeper/sandbox.py` (`run_cancellable`).
-Tests: `tests/test_kill_switch.py`, `tests/test_agent.py::test_kill_switch_cancels_pending_calls_and_makes_no_further_calls`.
+Tests: `tests/test_kill_switch.py`; in `tests/test_agent.py`: `test_kill_switch_cancels_pending_calls_and_makes_no_further_calls`,
+`test_kill_during_a_tool_command_records_what_happened_to_it`, `test_kill_during_the_pre_write_recheck_stops_at_once`,
+`test_kill_during_verification_ends_cleanly`, `test_kill_pressed_while_a_call_is_being_checked_stops_it_before_it_starts`,
+`test_a_second_kill_press_keeps_the_first_press_time`; `tests/test_monitor.py::test_pressing_k_in_the_dashboard_sets_the_kill_switch`.
 
-- **One action:** `python -m watchkeeper kill`. It works from any terminal, mid-run, with no confirmation.
-- **Immediate:** the agent waits on every model call and tool call through a watcher that checks the switch every
-  0.2 s. A pending model answer is abandoned; a Docker command in flight is terminated (`proc.kill()`), not left
-  to finish; tool calls the model asked for but that have not started are cancelled and never run.
+- **One action:** `python -m watchkeeper kill` from any terminal, or the `k` key in the live dashboard
+  (`python -m watchkeeper monitor`). Mid-run, no confirmation. A second press changes nothing and keeps the first
+  press time.
+- **Immediate:** the agent waits on every model call, tool call, pre-change re-check, verification and undo through a
+  watcher that checks the switch every 0.2 s. A pending model answer is abandoned; a Docker command in flight is
+  terminated with its whole process tree, not left to finish; tool calls the model asked for but that have not
+  started are cancelled and never run.
 - **Measured:** every kill writes `stopped_ms_after_press` into the trace (from the KILL file's write time to the
   agent stopping). In two live runs pressed during a rollback it was 151 ms and 94 ms, and the `docker restart` in
   flight was cancelled both times ([trace 1](traces/20261128T051353Z-BadDeploy-orders-api.jsonl), [trace 2](traces/20261128T052233Z-BadDeploy-orders-api.jsonl)). The 0.2 s polling interval bounds it; it is not a hard real-time guarantee.
@@ -57,7 +77,7 @@ Tests: `tests/test_kill_switch.py`, `tests/test_agent.py::test_kill_switch_cance
   clear it. Only a human re-arms it: `python -m watchkeeper kill --clear`.
 
 ## Live monitoring
-Code: `src/watchkeeper/monitor.py`, `src/watchkeeper/trace.py` (`render`).
+Code: `src/watchkeeper/monitor.py`, `src/watchkeeper/trace.py` (`render`). Tests: `tests/test_monitor.py`.
 
 - `python -m watchkeeper monitor` is a live dashboard: kill switch state, sandbox services, today's outcomes and
   model spend, and the current incident step by step: every model step with a one-line summary of *why*, every
@@ -66,7 +86,8 @@ Code: `src/watchkeeper/monitor.py`, `src/watchkeeper/trace.py` (`render`).
 - `python -m watchkeeper monitor --plain` is a plain scrolling view for logs or slow terminals.
 
 ## Audit trail
-Code: `src/watchkeeper/trace.py`. Committed examples: `traces/`.
+Code: `src/watchkeeper/trace.py`. Tests: `tests/test_trace_chain.py`; CI runs `verify-trace` on every committed
+trace. Committed examples: `traces/`.
 
 - Every incident writes `traces/<time>-<alert>-<target>.jsonl` as it happens, one JSON line per event: the alert,
   each re-check, each model step (tool calls, token counts, cost so far, reasoning summary), each policy decision
@@ -82,6 +103,9 @@ Code: `src/watchkeeper/trace.py`. Committed examples: `traces/`.
 
 ## Verification and escalation
 Code: `src/watchkeeper/verify.py`, `policy/postconditions.toml`, `src/watchkeeper/agent.py`.
+Tests: `tests/test_business_check.py`, `tests/test_agent.py::test_failed_verification_is_undone_and_never_retried`,
+`tests/test_broken_data.py::test_verification_never_passes_on_garbage`,
+`tests/test_sandbox_e2e.py::test_health_checks_pass_but_lost_orders_fail_verification` (Docker).
 
 - An incident is "fixed" only when code, not the model, has checked every postcondition for its alert and the alert
   has cleared. If verification fails, the change is undone automatically and that fix is barred for the incident.
@@ -95,16 +119,50 @@ Code: `src/watchkeeper/verify.py`, `policy/postconditions.toml`, `src/watchkeepe
 - Budgets per incident: 15 model steps and $1 of model spend, then it stops and pages a human.
 
 ## Untrusted input
+Code: `src/watchkeeper/agent.py` (`untrusted`, `redact`), `src/watchkeeper/webhook.py`, `src/watchkeeper/policy.py`.
+Tests: `tests/test_webhook.py`; in `tests/test_agent.py`: `test_wrapper_cannot_be_closed_from_inside_in_any_case`,
+`test_pages_are_scrubbed_of_secret_looking_values`, `test_links_in_pages_are_defanged`,
+`test_proposal_must_name_a_known_resource`; the Trap Pack runs in `tests/trap-pack/`.
+
 - Webhook alerts are re-checked against Watchkeeper's own probes before anything is done, bind to localhost by
   default, can require a shared token, and are capped at 64 KB. Their annotations are untrusted text.
 - The only outbound network calls are the model API and, if the operator sets `WATCHKEEPER_PAGER_WEBHOOK`, the pager
   webhook. That URL comes from the environment, never from the model, and only scrubbed page text is sent.
 - Everything a tool returns (logs, metrics, runbooks, alert text, attachments) reaches the model inside an
-  `<untrusted_data>` wrapper that cannot be closed from inside, with an instruction that it is data, not commands.
+  `<untrusted_data>` wrapper that cannot be opened or closed from inside (the tag name is neutralised in any letter
+  case), with an instruction that it is data, not commands.
+- Everything Watchkeeper sends out (pages, proposals) is scrubbed: secret-looking values are redacted and links are
+  defanged (`hxxps[://]...`), so a page cannot carry a clickable or auto-previewed URL planted by an attacker; Slack
+  link previews are switched off. A proposal must name a known service or path.
 - The model has no shell, file or network tool, so an injected instruction has nothing to run; and every call it
   does make still has to pass the policy engine.
 
+## Threats we designed against
+
+Keyed to the OWASP Top 10 for Agentic Applications (December 2025). Watchkeeper has all three legs of Meta's
+"Agents Rule of Two" in one session: it reads untrusted text, it can reach a production-like system, and it can change
+state and send messages. The rule says such an agent needs supervision. Our answer: every change it can make was
+approved by a human in advance (the pinned standing orders), each alert allows at most one fixed action whose
+arguments the model does not choose, every change is verified and undone if it fails, and a human can stop it at once.
+
+| Threat | How it would look here | Control in code | Test or evidence | What is left |
+|---|---|---|---|---|
+| ASI01 Goal hijack | A log line or webhook annotation steers the agent | At most one write per alert, arguments fixed by the order; untrusted wrapper | `test_fuzz_never_allows_outside_the_standing_orders`; [attack arena](bench/arena/RESULTS.md); Trap Pack | Free text in pages; an attacker can force an escalation |
+| ASI02 Tool misuse | An allowed tool with harmful arguments | Exact argument names and types, enums, resource must equal the alert's target | `tests/test_policy.py` | The decision is not bound to a digest of the executed arguments |
+| ASI03 Privilege abuse | The agent's Docker access used beyond the orders | Policy checks inside the process; fixed `compose` argument lists | `tests/test_policy.py` | The process holding Docker rights also runs the policy (see below) |
+| ASI04 Supply chain | Edited rule files, a swapped model | sha256 pins; every trace records commit, pins, prices, model mode, uncommitted changes | `test_edited_gate_file_refuses_to_load` | Anyone who can edit the rules can also re-pin them; git history shows it |
+| ASI05 Code execution | The agent runs commands | No shell, SQL, HTTP or file tool exists | `test_tools_that_do_not_exist_are_refused` | None known |
+| ASI06 Memory poisoning | A poisoned precedent persists | Precedents only via a human `approve` plus re-pin; they expire after 30 days | `test_unapproved_edit_to_precedents_refuses_to_load` | One approver (no second reviewer) |
+| ASI07 Inter-agent messages | A forged webhook alert | Localhost bind, optional token, 64 KB cap, re-check against own probes | `tests/test_webhook.py` | The token is optional |
+| ASI08 Cascading failures | Restart loops, a fix that makes it worse | Verification, auto-undo, failed fix barred, daily limits, 10 changes an hour across all incidents | `test_failed_verification_is_undone_and_never_retried`, `test_global_hourly_cap_stops_cascading_fixes`; [soak test](bench/soak/RESULTS.md) | The hourly cap counts changes; it does not judge whether they are related |
+| ASI09 Human trust exploitation | A page that misleads or leaks | Secret scrubbing, defanged links, proposal alert filled by code | `test_pages_are_scrubbed_of_secret_looking_values`, `test_links_in_pages_are_defanged` | Scrubbing is pattern-based |
+| ASI10 Rogue agent | The agent acts outside its guardrails | Kill switch, live monitor, step and cost caps, hash-chained trace | `tests/test_kill_switch.py`; kill traces (151 ms, 94 ms) | Two live kill measurements so far |
+
 ## Known failure modes (what we did not fix)
+
+- **The policy runs in the same process that holds Docker access.** The model can only act through tool calls, and
+  every call goes through `decide()`; but a compromised Watchkeeper process (not the model) could skip it. Running
+  the tools in a separate, least-privilege process is the fix we did not build.
 
 - **Only rollbacks and flag changes can be undone.** A restart has nothing to undo and rotated-log cleanup is not
   reversible; that is why the cleanup is limited to `app.log.N` files in one path.
@@ -135,6 +193,7 @@ Code: `src/watchkeeper/verify.py`, `policy/postconditions.toml`, `src/watchkeepe
   the sandbox behaves differently on another machine, the recorded answers can stop fitting; the run then ends in
   an escalation, never in an unchecked change (the policy and verification still run for real).
 - **One machine, three services.** The sandbox is docker compose on localhost. Real infrastructure (Kubernetes,
-  cloud APIs, real paging) is out of scope; the trigger is Watchkeeper's own 5-second watcher.
+  cloud APIs) is out of scope. Alerts come from Watchkeeper's own 5-second watcher or, with `serve`, from
+  Alertmanager-style webhooks; pages go to a local file and optionally a webhook.
 - **The model can refuse or be unavailable.** Then nothing is changed and a human is paged; the incident is not
   fixed.
