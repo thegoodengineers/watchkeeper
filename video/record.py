@@ -116,7 +116,18 @@ def main() -> int:
     end_event = None
     killed = False
     ended_at = None
-    services = None
+    services: dict = {}
+
+    def poll_services() -> None:  # docker is slow (~2 s); poll it off the capture loop so frames stay evenly spaced
+        while proc.poll() is None:
+            try:
+                services.update(sandbox.container_states())
+            except Exception:  # noqa: BLE001 - recording must not stop on a transient docker error
+                pass
+            time.sleep(2)
+
+    threading.Thread(target=poll_services, daemon=True).start()
+    times: list[float] = []  # real capture time of every frame, used for encoding and for the incident markers
     i = 0
     while True:
         tick = time.time()
@@ -131,13 +142,10 @@ def main() -> int:
             out_lines.append("$ python -m watchkeeper kill")
             out_lines.append("KILL SWITCH SET: Watchkeeper stops now; pending tool calls are cancelled.")
             killed = True
-        if i % 6 == 0:
-            try:
-                services = sandbox.container_states()
-            except Exception:  # noqa: BLE001 - recording must not stop on a transient docker error
-                pass
-        frame = Group(monitor.header(incidents, services), monitor.current(incidents), operator_panel(command, out_lines))
+        frame = Group(monitor.header(incidents, dict(services) or None), monitor.current(incidents),
+                      operator_panel(command, out_lines))
         render_frame(frame, f).save(frames_dir / f"frame_{i:05d}.png")
+        times.append(tick)
         i += 1
         if proc.poll() is not None and ended_at is None:
             ended_at = tick
@@ -145,10 +153,16 @@ def main() -> int:
             break
         time.sleep(max(0.0, 0.5 - (time.time() - tick)))
 
+    # Each frame is shown for exactly as long as it was on screen during the run, so video time equals real time.
+    timing = frames_dir / "timing.txt"
+    lines = []
+    for n in range(i):
+        dur = times[n + 1] - times[n] if n + 1 < i else 0.5
+        lines += [f"file 'frame_{n:05d}.png'", f"duration {dur:.3f}"]
+    lines.append(f"file 'frame_{i - 1:05d}.png'")
+    timing.write_text("\n".join(lines) + "\n")
     subprocess.run(
-        # encode at the real capture rate (rendering a frame takes ~0.6 s), so video time equals real time
-        ["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{i / (time.time() - started):.4f}",
-         "-i", str(frames_dir / "frame_%05d.png"),
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(timing),
          "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-crf", "18", str(args.out)],
         check=True,
     )
@@ -159,8 +173,8 @@ def main() -> int:
         clips[args.key] = {
             "file": args.out.name,
             "trigger_at": 0.0,
-            "incident_at": round((incident_seen_at or started) - started, 1),
-            "end_at": round((incident_end_at or time.time()) - started, 1),
+            "incident_at": round((incident_seen_at or times[0]) - times[0], 1),  # video time of the first frame
+            "end_at": round((incident_end_at or times[-1]) - times[0], 1),
             "seconds": end_event["seconds"] if end_event else None,
             "outcome": end_event["outcome"] if end_event else None,
             "incident": end_event["incident"] if end_event else None,
