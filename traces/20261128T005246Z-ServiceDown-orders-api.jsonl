@@ -1,0 +1,3 @@
+{"ts": "2026-11-28T00:52:46.582+00:00", "incident": "20261128T005246Z-ServiceDown-orders-api", "seq": 1, "type": "incident_start", "alert": "ServiceDown", "target": "orders-api", "summary": "orders-api container is running, /health unreachable"}
+{"ts": "2026-11-28T00:52:46.807+00:00", "incident": "20261128T005246Z-ServiceDown-orders-api", "seq": 2, "type": "recheck", "active": false, "when": "before starting"}
+{"ts": "2026-11-28T00:52:46.808+00:00", "incident": "20261128T005246Z-ServiceDown-orders-api", "seq": 3, "type": "incident_end", "outcome": "no_action", "summary": "The alert had already cleared on re-check, so nothing was changed.", "cost_total": 0.0, "steps": 0, "seconds": 0.2}

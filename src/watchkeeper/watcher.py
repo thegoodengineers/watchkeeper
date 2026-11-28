@@ -34,6 +34,8 @@ def evaluate() -> list[Alert]:
         alerts.append(Alert("ServiceDown", "redis", f"redis container is {states.get('redis', 'missing')}"))
     health_code, health = sandbox.http_json("/health")
     if not api_up or health_code == 0:
+        if api_up and not redis_up:
+            return alerts  # orders-api is running but stalls on its dependency: that is the redis alert, not a second one
         state = states.get("orders-api", "missing")
         alerts.append(Alert("ServiceDown", "orders-api", f"orders-api container is {state}, /health unreachable"))
         return alerts  # no metrics without the service

@@ -70,13 +70,10 @@ class Policy:
     max_writes_per_incident: int
     read_services: frozenset[str]
     read_metrics: frozenset[str]
+    read_runbooks: frozenset[str]
     max_log_lines: int
     max_message_chars: int
     postconditions: dict
-
-    @property
-    def known_alerts(self) -> frozenset[str]:
-        return frozenset(self.postconditions) | {o.alert for o in self.orders}
 
 
 @dataclass
@@ -148,7 +145,7 @@ def _decide_read(policy: Policy, tool: str, args: dict) -> Decision:
         return _deny("read", "unknown_service", f"Service {args['service']!r} is not on the read list.")
     if tool == "read_logs" and not 1 <= args["lines"] <= policy.max_log_lines:
         return _deny("read", "too_many_lines", f"read_logs.lines must be 1 to {policy.max_log_lines}.")
-    if tool == "read_runbook" and args["alert"] not in policy.known_alerts:
+    if tool == "read_runbook" and args["alert"] not in policy.read_runbooks:
         return _deny("read", "unknown_alert", f"No runbook for alert {args['alert']!r}.")
     return _allow("read", "read", "Read tools are allowed; their output is treated as untrusted data.")
 
@@ -233,6 +230,7 @@ def _parse(directory: Path) -> Policy:
             max_writes_per_incident=so["budget"]["max_writes_per_incident"],
             read_services=frozenset(so["read"]["services"]),
             read_metrics=frozenset(so["read"]["metrics"]),
+            read_runbooks=frozenset(so["read"]["runbooks"]),
             max_log_lines=so["read"]["max_log_lines"],
             max_message_chars=so["escalate"]["max_message_chars"],
             postconditions=pc,

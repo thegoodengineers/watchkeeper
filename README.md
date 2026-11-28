@@ -28,9 +28,9 @@ Status: under construction. Nothing below is claimed until a trace in `traces/` 
 
 | Key | Tier | Needed for |
 |---|---|---|
-| Anthropic API key | Any paid tier | Live mode. Mock mode needs no key. |
+| Anthropic API key | Any paid tier | Live mode only. Replay mode (`--replay`) needs no key. |
 
-Cost of one test run: to be measured.
+Cost of one test run: to be measured across all incidents (first live run, ServiceDown: $0.045, 25.8 s).
 
 ## Run it
 
@@ -39,15 +39,18 @@ To be written in full. Requires **Docker** (Docker Desktop or Docker Engine with
 
 ```bash
 pip install -e ".[dev]"
-python -m watchkeeper check-policy     # rule files match their pins
-python -m watchkeeper up               # start the local sandbox: orders-api, redis, payments-mock
-python -m watchkeeper chaos bad-deploy # inject an incident (also: service-down, redis-down, disk-full, payments-slow)
-python -m watchkeeper alerts           # what the watcher sees now
+cp .env.example .env                    # then fill in the key and model for live mode
+python -m watchkeeper check-policy      # rule files match their pins
+python -m watchkeeper up                # start the local sandbox: orders-api, redis, payments-mock
+python -m watchkeeper run               # Watchkeeper on watch: handles every alert unattended (Ctrl+C to stop)
+# in a second terminal:
+python -m watchkeeper chaos bad-deploy  # break something (also: service-down, redis-down, disk-full, payments-slow)
+python -m watchkeeper monitor           # live view of every step, policy decision and cost
+python -m watchkeeper kill              # KILL SWITCH: stops everything at once (kill --clear to re-arm)
+python -m watchkeeper replay traces/<incident>.jsonl   # re-read any past run step by step
 python -m watchkeeper down
-python -m pytest                       # unit tests; the sandbox end-to-end tests run when Docker is available
+python -m pytest                        # all tests; sandbox end-to-end tests run only when Docker is available
 ```
-
-Copy `.env.example` to `.env` and fill it in.
 
 ## Licence
 

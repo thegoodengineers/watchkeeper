@@ -50,6 +50,10 @@ def query_metrics(metric: str) -> dict:
 
 
 def read_logs(service: str, lines: int) -> dict:
+    app_log = sandbox.LOGS / "app.log"
+    if service == "orders-api" and app_log.is_file():  # the application log on the shared log volume
+        with app_log.open(encoding="utf-8", errors="replace") as f:
+            return {"output": "".join(f.readlines()[-lines:])[-20000:]}
     r = sandbox.compose("logs", "--no-color", "--no-log-prefix", "--tail", str(lines), service, timeout=30)
     return {"output": (r.stdout + r.stderr)[-20000:]}
 

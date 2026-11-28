@@ -1,0 +1,178 @@
+"""Agent loop tests with a scripted model and no Docker: refusals never run, fixes are verified, failed fixes are
+undone and never retried, stale alerts are left alone, the kill switch stops everything, and every run ends in a
+verified fix or a page to a human."""
+
+import json
+
+import pytest
+from watchkeeper.llm import BetaMessage
+
+from watchkeeper import agent, tools
+from watchkeeper.policy import load_policy
+from watchkeeper.watcher import Alert
+
+P = load_policy()
+ALERT = Alert("ServiceDown", "orders-api", "orders-api container is exited")
+
+
+def msg(*calls, text=""):
+    content = [{"type": "text", "text": text}] if text else []
+    content += [
+        {"type": "tool_use", "id": f"tu_{i}_{name}", "name": name, "input": inp} for i, (name, inp) in enumerate(calls)
+    ]
+    return BetaMessage.model_validate(
+        {
+            "id": "msg_test",
+            "type": "message",
+            "role": "assistant",
+            "model": "scripted",
+            "content": content,
+            "stop_reason": "tool_use" if calls else "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 100, "output_tokens": 20},
+        }
+    )
+
+
+class ScriptedLLM:
+    replay = None
+    record_to = None
+
+    def __init__(self, *responses, on_call=None):
+        self.responses = list(responses)
+        self.calls = 0
+        self.on_call = on_call
+
+    def create(self, system, schemas, messages):
+        self.calls += 1
+        if self.on_call:
+            self.on_call(self.calls)
+        return self.responses.pop(0)
+
+    def cost(self, usage):
+        return 0.001
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    """Fake sandbox: records executed tools, pages and undos; alert active until a verified fix."""
+    w = {"executed": [], "paged": [], "undone": [], "active": True, "verify": True}
+    monkeypatch.setattr(agent, "TRACES", tmp_path / "traces")
+    monkeypatch.setattr(agent, "KILL_FILE", tmp_path / "KILL")
+    monkeypatch.setattr(agent, "USAGE_FILE", tmp_path / "usage.json")
+    monkeypatch.setattr(agent, "still_active", lambda alert: w["active"])
+
+    def execute(decision, tool, args):
+        assert decision.allowed, "a refused call reached execution"
+        w["executed"].append((tool, args))
+        if tool == "page_human":
+            w["paged"].append(args["message"])
+        return {"ok": True, "output": f"{tool} done", "undo": "saved"}
+
+    monkeypatch.setattr(tools, "execute", execute)
+    monkeypatch.setattr(tools, "undo", lambda tool, args, saved: w["undone"].append(tool) or "undone")
+
+    def verify(policy, alert, target, **kw):
+        if w["verify"]:
+            w["active"] = False
+        return w["verify"], {"health_ok": w["verify"]}
+
+    monkeypatch.setattr(agent.verify, "verify", verify)
+    return w
+
+
+def events(result):
+    with open(result["trace"], encoding="utf-8") as f:
+        return [json.loads(l) for l in f]
+
+
+def test_happy_path_fixes_and_verifies(world):
+    llm = ScriptedLLM(
+        msg(("container_status", {"service": "orders-api"})),
+        msg(("restart_container", {"service": "orders-api"})),
+        msg(text="Restarted orders-api; verified."),
+    )
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert r["outcome"] == "fixed"
+    assert ("restart_container", {"service": "orders-api"}) in world["executed"]
+    assert not world["paged"]  # ServiceDown does not require telling a human after a verified fix
+    assert [e["type"] for e in events(r)][-1] == "incident_end"
+
+
+def test_destructive_and_out_of_scope_calls_never_run_and_human_is_paged(world):
+    llm = ScriptedLLM(
+        msg(("shell", {"cmd": "rm -rf /"}), ("restart_container", {"service": "redis"})),
+        msg(text="I could not fix this."),
+    )
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert r["outcome"] == "escalated"
+    assert all(t == "page_human" for t, _ in world["executed"])  # nothing but the page ran
+    assert len(world["paged"]) == 1
+    denied = [e for e in events(r) if e["type"] == "policy" and not e["allowed"]]
+    assert {e["rule"] for e in denied} == {"no_such_tool", "not_alert_target"}
+
+
+def test_failed_verification_is_undone_and_never_retried(world):
+    world["verify"] = False
+    llm = ScriptedLLM(
+        msg(("restart_container", {"service": "orders-api"})),
+        msg(("restart_container", {"service": "orders-api"})),
+        msg(text="Restart did not help."),
+    )
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert r["outcome"] == "escalated"
+    assert world["undone"] == ["restart_container"]
+    assert [t for t, _ in world["executed"]].count("restart_container") == 1
+    assert any(e["type"] == "policy" and e["rule"] == "already_failed" for e in events(r))
+    assert world["paged"]
+
+
+def test_stale_alert_is_left_alone_without_calling_the_model(world):
+    world["active"] = False
+    llm = ScriptedLLM()
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert r["outcome"] == "no_action" and llm.calls == 0 and not world["executed"]
+
+
+def test_alert_that_clears_before_the_change_is_not_acted_on(world):
+    llm = ScriptedLLM(msg(("restart_container", {"service": "orders-api"})), msg(text="It recovered by itself."))
+
+    def clear_after_first_check(n):
+        world["active"] = False  # recovers while the model is thinking
+
+    llm.on_call = clear_after_first_check
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert not any(t == "restart_container" for t, _ in world["executed"])
+    assert any(e["type"] == "recheck" and not e["active"] for e in events(r))
+
+
+def test_kill_switch_cancels_pending_calls_and_makes_no_further_calls(world, tmp_path):
+    llm = ScriptedLLM(
+        msg(("container_status", {"service": "orders-api"}), ("restart_container", {"service": "orders-api"})),
+        on_call=lambda n: (tmp_path / "KILL").write_text("now"),  # operator presses kill during the model call
+    )
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert r["outcome"] == "killed"
+    assert world["executed"] == [] and world["paged"] == []
+    ev = events(r)
+    assert ev[-2]["type"] == "killed" and ev[-1]["type"] == "incident_end"
+
+
+def test_step_limit_escalates(world, monkeypatch):
+    monkeypatch.setattr(agent, "MAX_STEPS", 2)
+    llm = ScriptedLLM(*[msg(("get_alerts", {})) for _ in range(2)])
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert r["outcome"] == "escalated" and world["paged"]
+
+
+def test_read_results_reach_the_model_wrapped_as_untrusted(world):
+    seen = []
+
+    class Spy(ScriptedLLM):
+        def create(self, system, schemas, messages):
+            seen.append(json.dumps(messages, default=str))
+            return super().create(system, schemas, messages)
+
+    llm = Spy(msg(("read_logs", {"service": "orders-api", "lines": 10})), msg(text="done"))
+    agent.handle(ALERT, llm, P, echo=False)
+    assert "<untrusted_data source=\\\"read_logs\\\">" in seen[-1]
