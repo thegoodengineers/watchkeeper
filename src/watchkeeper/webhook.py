@@ -14,6 +14,7 @@ import json
 import os
 import queue
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from watchkeeper.watcher import Alert
@@ -34,7 +35,7 @@ def parse_alertmanager(payload: dict) -> list[Alert]:
         if not name or not target or len(name) > 100 or len(target) > 200:
             continue
         summary = str(annotations.get("summary") or annotations.get("description") or "")[:2000]
-        alerts.append(Alert(name, target, f"(from webhook) {summary}".strip()))
+        alerts.append(Alert(name, target, f"(from webhook) {summary}".strip(), source="webhook"))
     return alerts
 
 
@@ -81,11 +82,16 @@ def serve(handle_alert, host: str = "127.0.0.1", port: int = 9093) -> ThreadingH
     inbox: "queue.Queue[Alert]" = queue.Queue()
     server = ThreadingHTTPServer((host, port), make_handler(inbox, os.environ.get("WATCHKEEPER_WEBHOOK_TOKEN") or None))
 
+    cooldown: dict[tuple[str, str], float] = {}  # like `run`: do not handle the same alert again straight away
+
     def worker() -> None:
         while True:
             alert = inbox.get()
+            key = (alert.alert, alert.target)
             try:
-                handle_alert(alert)
+                if time.monotonic() >= cooldown.get(key, 0):
+                    result = handle_alert(alert) or {}
+                    cooldown[key] = time.monotonic() + (60 if result.get("outcome") == "fixed" else 600)
             finally:
                 inbox.task_done()
 

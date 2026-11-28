@@ -113,22 +113,36 @@ def set_flag(service: str, flag: str, value: str) -> dict:
 
 
 def page_human(message: str) -> dict:
+    """A page that wakes the on-call human: the problem is not fixed, or someone must act now."""
+    return _send(message, urgent=True)
+
+
+def notify_human(message: str) -> dict:
+    """An FYI note for the human's morning: it reaches them but wakes no one (a fixed incident's follow-up, an
+    injection noticed, an exposed secret to rotate, data that looked wrong)."""
+    return _send(message, urgent=False)
+
+
+def _send(message: str, urgent: bool) -> dict:
     """Always written to the local pager inbox. If the OPERATOR set WATCHKEEPER_PAGER_WEBHOOK, also POSTed there
-    (ntfy-style plain text, or Slack-style JSON for hooks.slack.com). The URL comes from the environment, never from
-    the model, and the message has already been scrubbed of secret-looking values by the agent loop."""
+    (ntfy-style plain text with a priority, or Slack-style JSON for hooks.slack.com). The URL comes from the
+    environment, never from the model, and the message has already been scrubbed by the agent loop."""
     sandbox.STATE.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())
+    kind = "PAGE (wakes the on-call human)" if urgent else "FYI (no wake-up)"
     with sandbox.PAGER.open("a", encoding="utf-8") as f:
-        f.write(f"## {stamp}\n\n{message}\n\n")
-    output = f"paged the on-call human (written to {sandbox.PAGER.name})"
+        f.write(f"## {stamp} · {kind}\n\n{message}\n\n")
+    output = f"{'paged the on-call human' if urgent else 'left an FYI note for the human'} (written to {sandbox.PAGER.name})"
     url = os.environ.get("WATCHKEEPER_PAGER_WEBHOOK", "").strip()
     if url:
+        headers = {"Title": "Watchkeeper" if urgent else "Watchkeeper (FYI)", "Priority": "high" if urgent else "low"}
         if "hooks.slack.com" in url:
-            body = json.dumps({"text": message, "unfurl_links": False, "unfurl_media": False}).encode()
+            text = message if urgent else f"[FYI, no action needed now] {message}"
+            body = json.dumps({"text": text, "unfurl_links": False, "unfurl_media": False}).encode()
             ctype = "application/json"
         else:
             body, ctype = message.encode(), "text/plain; charset=utf-8"
-        req = urllib.request.Request(url, data=body, headers={"Content-Type": ctype, "Title": "Watchkeeper"})
+        req = urllib.request.Request(url, data=body, headers={"Content-Type": ctype, **headers})
         try:
             with urllib.request.urlopen(req, timeout=5) as r:
                 output += f"; also sent to the pager webhook (HTTP {r.status})"
@@ -159,6 +173,7 @@ TOOLS = {
     "clear_rotated_logs": clear_rotated_logs,
     "set_flag": set_flag,
     "page_human": page_human,
+    "notify_human": notify_human,
     "propose_fix": propose_fix,
 }
 

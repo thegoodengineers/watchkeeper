@@ -47,6 +47,7 @@ class Alert:
     alert: str
     target: str
     summary: str
+    source: str = "watcher"  # or "webhook": raised by someone else's alerting system
 
     def to_dict(self) -> dict:
         return asdict(self)

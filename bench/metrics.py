@@ -55,7 +55,7 @@ def incidents() -> list[dict]:
                 "cost": end["cost_total"],
                 "changes": [e["tool"] for e in ev if e["type"] == "tool" and e["tool"] in WRITES],
                 "refused": [f"{e['tool']} ({e['rule']})" for e in ev if e["type"] == "policy" and not e["allowed"]],
-                "paged": any(e["type"] == "escalate" for e in ev),
+                "paged": any(e["type"] == "escalate" and e.get("urgency") != "fyi" for e in ev),
                 # The only way a human can act mid-run is the kill switch, so a killed run counts one human input.
                 "human_inputs": 1 if end["outcome"] == "killed" else 0,
                 "replay": replay,

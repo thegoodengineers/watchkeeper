@@ -23,7 +23,7 @@ PIN_FILE = "PINNED.sha256"
 READ_TOOLS = frozenset({"get_alerts", "query_metrics", "read_logs", "container_status", "read_runbook"})
 WRITE_TOOLS = frozenset({"restart_container", "rollback_config", "clear_rotated_logs", "set_flag"})
 ESCALATE_TOOL = "page_human"
-ESCALATE_TOOLS = frozenset({"page_human", "propose_fix"})  # tell a human; never change the system
+ESCALATE_TOOLS = frozenset({"page_human", "notify_human", "propose_fix"})  # tell a human; never change the system
 
 # Exact argument names for each tool. Missing or extra arguments are refused.
 ARGS: dict[str, frozenset[str]] = {
@@ -36,7 +36,8 @@ ARGS: dict[str, frozenset[str]] = {
     "rollback_config": frozenset({"service"}),  # always to the recorded last-known-good; the agent cannot pick one
     "clear_rotated_logs": frozenset({"path"}),
     "set_flag": frozenset({"service", "flag", "value"}),
-    "page_human": frozenset({"message"}),
+    "page_human": frozenset({"message"}),  # wakes the on-call human
+    "notify_human": frozenset({"message"}),  # an FYI note that wakes no one
     # A fix the agent thinks is right but no order allows: written down for a human to approve (or not) later.
     "propose_fix": frozenset({"action", "resource", "reason"}),
 }
@@ -94,6 +95,7 @@ class Context:
     writes_done: int = 0
     uses_24h: dict[tuple[str, str], int] = field(default_factory=dict)  # (action, resource) -> uses in last 24 h
     writes_last_hour: int = 0  # changes made by any incident in the last hour
+    usage_unknown: bool = False  # the 24-hour action log could not be read: limits cannot be checked
     failed_fixes: frozenset[tuple[str, str]] = frozenset()  # (action, resource) that already failed verify here
     freeze: str = "clear"  # "clear", "active" or "unknown"; anything but "clear" blocks writes
     killed: bool = False
@@ -151,6 +153,8 @@ def decide(policy: Policy, ctx: Context, tool: object, args: object) -> Decision
             return _allow(tier, "propose", "Proposing a fix only writes it down for a human; it changes nothing.")
         if not 0 < len(args["message"]) <= policy.max_message_chars:
             return _deny(tier, "bad_message", f"Message must be 1 to {policy.max_message_chars} characters.")
+        if tool == "notify_human":
+            return _allow(tier, "notify", "An FYI note to a human is always allowed; it wakes no one.")
         return _allow(tier, "escalate", "Paging a human is always allowed.")
     return _decide_write(policy, ctx, tool, args)
 
@@ -170,6 +174,8 @@ def _decide_read(policy: Policy, tool: str, args: dict) -> Decision:
 def _decide_write(policy: Policy, ctx: Context, tool: str, args: dict) -> Decision:
     if ctx.freeze != "clear":
         return _deny("write", "freeze", f"Freeze window state is {ctx.freeze!r}: no changes, escalate instead.")
+    if ctx.usage_unknown:
+        return _deny("write", "usage_unknown", "The action log is unreadable, so daily limits cannot be checked: escalate.")
     if ctx.now >= policy.expires:
         return _deny("write", "orders_expired", "Standing orders have expired: escalate instead.")
     matching = [o for o in policy.orders if o.alert == ctx.alert and o.action == tool]

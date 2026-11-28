@@ -7,6 +7,7 @@ Shows the kill switch state, the sandbox services, today's outcomes and spend, t
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 import os
 import sys
 import time
@@ -71,7 +72,10 @@ def event_line(e: dict) -> Text:
     elif t == "undo":
         line.append(f"↶ UNDO {e['tool']}: {e['result']}", style="bold yellow")
     elif t == "escalate":
-        line.append(f"PAGED HUMAN ({e['by']}): {_short(e['message'], 90)}", style="bold yellow")
+        if e.get("urgency") == "fyi":
+            line.append(f"FYI TO HUMAN, no wake-up ({e['by']}): {_short(e['message'], 80)}", style="cyan")
+        else:
+            line.append(f"PAGED HUMAN ({e['by']}): {_short(e['message'], 90)}", style="bold yellow")
     elif t == "killed":
         ms = e.get("stopped_ms_after_press")
         stopped = f"agent stopped {ms} ms after the press · " if ms is not None else ""
@@ -80,6 +84,20 @@ def event_line(e: dict) -> Text:
         line.append(f"END {e['outcome'].upper()}  {e['seconds']} s · {e['steps']} steps · ${e['cost_total']:.3f}",
                     style=OUTCOME_STYLE.get(e["outcome"], "bold"))
     return line
+
+
+def watcher_status(now: datetime | None = None) -> tuple[str, str] | None:
+    """From the heartbeat `run` writes after every poll. None when no watcher has run on this sandbox."""
+    try:
+        beat = json.loads((sandbox.STATE / "heartbeat.json").read_text())
+        age = ((now or datetime.now(timezone.utc)) - datetime.fromisoformat(beat["ts"])).total_seconds()
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not beat.get("ok"):
+        return f"WATCHER BLIND: {str(beat.get('error'))[:50]}", "bold white on red"
+    if age > 30:
+        return f"WATCHER SILENT for {int(age)} s", "bold white on red"
+    return f"watcher polled {int(age)} s ago", "green"
 
 
 def header(incidents: list[list[dict]], services: dict[str, str] | None) -> Panel:
@@ -93,6 +111,9 @@ def header(incidents: list[list[dict]], services: dict[str, str] | None) -> Pane
         t.append(" KILL SWITCH SET ", style="bold white on red")
     else:
         t.append(" kill switch armed: press k to stop everything ", style="black on green")
+    beat = watcher_status()
+    if beat:
+        t.append(f"  {beat[0]} ", style=beat[1])
     t.append("   ")
     for name, state in (services or {}).items():
         t.append("● ", style="green" if state == "running" else "red")
