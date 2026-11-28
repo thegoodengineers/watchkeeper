@@ -15,12 +15,13 @@ from __future__ import annotations
 import concurrent.futures
 import json
 import re
+import subprocess
 import time
 from datetime import datetime, timedelta, timezone
 
 from watchkeeper import sandbox, tools, verify
 from watchkeeper.llm import LLM, LLMError
-from watchkeeper.policy import ARGS, RESOURCE_ARG, Context, Policy, decide, load_policy
+from watchkeeper.policy import ARGS, RESOURCE_ARG, WRITE_TOOLS, Context, Policy, decide, load_policy
 from watchkeeper.trace import TRACES, Trace
 from watchkeeper.watcher import Alert, evaluate
 
@@ -74,7 +75,9 @@ DESCRIPTIONS = {
 
 
 class Killed(Exception):
-    pass
+    def __init__(self, message: str = "", future: concurrent.futures.Future | None = None):
+        super().__init__(message)
+        self.future = future  # the call that was in flight when the switch was pressed, if any
 
 
 # Secret-looking values are scrubbed from everything Watchkeeper sends to a human, whatever the model wrote.
@@ -100,6 +103,10 @@ def tool_schemas(policy: Policy) -> list[dict]:
         "service": sorted(policy.read_services),
         "metric": sorted(policy.read_metrics),
         "alert": sorted(policy.read_runbooks),
+        "path": sorted({r for o in policy.orders if o.action == "clear_rotated_logs" for r in o.resources}),
+        "flag": sorted({o.flag for o in policy.orders if o.flag}),
+        "value": ["off", "on"],
+        "action": sorted(WRITE_TOOLS),
     }
     schemas = []
     for name, arg_names in ARGS.items():
@@ -107,7 +114,8 @@ def tool_schemas(policy: Policy) -> list[dict]:
         for arg in sorted(arg_names):
             if arg == "lines":
                 props[arg] = {"type": "integer", "description": f"1 to {policy.max_log_lines}"}
-            elif name in ("query_metrics", "read_logs", "container_status", "read_runbook") and arg in enums:
+            elif arg in enums and not (name == "propose_fix" and arg != "action"):
+                # Schema enums are a first filter; the policy still decides every call.
                 props[arg] = {"type": "string", "enum": enums[arg]}
             else:
                 props[arg] = {"type": "string"}
@@ -145,7 +153,7 @@ def _wait_or_kill(pool: concurrent.futures.ThreadPoolExecutor, fn, *args):
         except concurrent.futures.TimeoutError:
             if killed():
                 future.cancel()
-                raise Killed() from None
+                raise Killed(future=future) from None
 
 
 def _uses_24h(now: datetime) -> dict[tuple[str, str], int]:
@@ -183,8 +191,9 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
     if llm.replay is None and llm.record_to is None:
         llm.record_to = trace.responses_path
     mode = "replay" if llm.replay is not None else "live"  # replay = recorded model answers, no API call, no cost
-    trace.emit("incident_start", alert=alert.alert, target=alert.target, summary=alert.summary, model_mode=mode)
-    state = {"fixed": False, "paged": False, "cost": 0.0, "steps": 0, "summary": ""}
+    trace.emit("incident_start", alert=alert.alert, target=alert.target, summary=alert.summary, model_mode=mode,
+               **_provenance(llm))
+    state = {"fixed": False, "paged": False, "cost": 0.0, "steps": 0, "summary": "", "replay": llm.replay is not None}
 
     def end(outcome: str, summary: str) -> dict:
         trace.emit(
@@ -199,6 +208,8 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
 
     def page(by: str, message: str) -> None:
         message = redact(message[: policy.max_message_chars - 200]) + f"\n\nTrace: traces/{trace.path.name}"
+        if mode == "replay":
+            message = REPLAY_NOTE + message
         ctx_now = Context(alert.alert, alert.target, datetime.now(timezone.utc), killed=killed())
         d = decide(policy, ctx_now, "page_human", {"message": message})
         trace.emit("policy", tool="page_human", args={"message": "(handover)"}, **_d(d))
@@ -269,9 +280,22 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
             page("watchkeeper", f"{alert.alert} on {alert.target}: step limit {MAX_STEPS} reached without a fix.")
     except Killed as exc:
         detail = str(exc) or "stopped while waiting"
+        fate = ""
+        if exc.future is not None and in_flight.startswith("model step"):
+            fate = " The pending model answer is discarded unseen."
+        elif exc.future is not None:
+            # A tool command was running. Its docker process is terminated by the switch (sandbox.run_cancellable);
+            # wait briefly to record what actually happened to it, so the audit shows it rather than assumes it.
+            try:
+                result = exc.future.result(timeout=3)
+                fate = f" The in-flight command ended: {result.get('output', result)}."
+            except concurrent.futures.TimeoutError:
+                fate = " The in-flight command had not ended 3 s after the kill; check the sandbox."
+            except Exception as err:  # noqa: BLE001 - record whatever happened, never crash the kill path
+                fate = f" The in-flight command ended with an error: {err!r}."
         trace.emit(
             "killed",
-            detail=f"{detail}; in flight: {in_flight}. No further tool calls were made. "
+            detail=f"{detail}; in flight: {in_flight}.{fate} No further tool calls were made. "
             "Check the sandbox state with `python -m watchkeeper alerts` before resuming.",
         )
         pool.shutdown(wait=False, cancel_futures=True)
@@ -290,6 +314,28 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
     if not state["paged"]:
         page("watchkeeper", f"Not fixed: {alert.alert} on {alert.target}. Agent summary: {summary}")
     return end("escalated", summary)
+
+
+def _provenance(llm) -> dict:
+    """What a reader needs to reproduce or audit this run: code version, rule-file hashes, cost prices, replay source."""
+    try:
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=sandbox.REPO, capture_output=True,
+                                text=True, timeout=5).stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        commit = "unknown"
+    pins = {}
+    pin_file = sandbox.REPO / "policy" / "PINNED.sha256"
+    if pin_file.is_file():
+        for line in pin_file.read_text(encoding="utf-8").splitlines():
+            digest, _, name = line.partition("  ")
+            if name:
+                pins[name.strip()] = digest[:12]
+    return {"git_commit": commit, "policy_pins": pins,
+            "prices_per_mtok": [getattr(llm, "price_in", None), getattr(llm, "price_out", None)],
+            "replay_source": getattr(llm, "replay_source", None)}
+
+
+REPLAY_NOTE = "[Replay of model answers recorded in an earlier live run; any times quoted below are from that run.] "
 
 
 def _d(d) -> dict:
@@ -311,7 +357,7 @@ def _run_call(call, alert: Alert, ctx: Context, policy: Policy, trace: Trace, po
         if not active:
             return _result(call.id, "Not applied: re-check shows the alert has cleared. No change needed.")
     if call.name == "page_human":
-        args = {"message": redact(call.input["message"])}
+        args = {"message": (REPLAY_NOTE if state.get("replay") else "") + redact(call.input["message"])}
     elif call.name == "propose_fix":  # the alert comes from the live incident, never from the model
         args = {**call.input, "reason": redact(call.input["reason"]), "alert": alert.alert}
     else:

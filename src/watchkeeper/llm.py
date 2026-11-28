@@ -51,6 +51,7 @@ class LLM:
         self.price_out = float(os.environ.get("WATCHKEEPER_PRICE_OUTPUT_PER_MTOK", "20"))
         self.record_to = record_to
         self.replay: list[dict] | None = None
+        self.replay_source = str(replay_from) if replay_from is not None else None
         if replay_from is not None:
             self.replay = [json.loads(l) for l in replay_from.read_text(encoding="utf-8").splitlines() if l.strip()]
             self.client = None

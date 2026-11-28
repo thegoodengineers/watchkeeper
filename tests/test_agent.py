@@ -224,3 +224,35 @@ def test_proposal_is_for_the_live_alert_and_the_incident_still_escalates(world):
     assert proposals == [{"action": "restart_container", "resource": "payments-mock", "reason": "safe restart",
                           "alert": "ServiceDown"}]
     assert not any(t == "restart_container" for t, _ in world["executed"])
+
+
+def test_kill_during_a_tool_command_records_what_happened_to_it(world, tmp_path, monkeypatch):
+    import threading
+    import time as _time
+
+    def slow_execute(decision, tool, args):  # a docker command that the switch terminates mid-run
+        threading.Timer(0.3, (tmp_path / "KILL").write_text, args=("now",)).start()
+        _time.sleep(0.8)
+        return {"ok": False, "output": "restart_container failed: cancelled by the kill switch while running: restart orders-api"}
+
+    monkeypatch.setattr(tools, "execute", slow_execute)
+    llm = ScriptedLLM(msg(("restart_container", {"service": "orders-api"})))
+    r = agent.handle(ALERT, llm, P, echo=False)
+    killed = [e for e in events(r) if e["type"] == "killed"][0]
+    assert r["outcome"] == "killed"
+    assert "in flight: restart_container" in killed["detail"]
+    assert "cancelled by the kill switch while running" in killed["detail"]
+
+
+def test_replay_runs_are_labelled_and_carry_provenance(world):
+    class ReplayLLM(ScriptedLLM):
+        replay = []
+        replay_source = "demo/x.responses.jsonl"
+
+    llm = ReplayLLM(msg(("page_human", {"message": "orders-api down; paged at 00:51 UTC"})), msg(text="done"))
+    r = agent.handle(ALERT, llm, P, echo=False)
+    start = events(r)[0]
+    assert start["model_mode"] == "replay" and start["replay_source"] == "demo/x.responses.jsonl"
+    assert set(start["policy_pins"]) == {"standing_orders.toml", "postconditions.toml", "precedents.toml"}
+    assert start["git_commit"]
+    assert world["paged"][0].startswith("[Replay of model answers recorded in an earlier live run")

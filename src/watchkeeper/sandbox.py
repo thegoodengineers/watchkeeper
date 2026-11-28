@@ -111,6 +111,7 @@ def reset_state() -> None:
     for f in LOGS.glob("app.log.*"):
         f.unlink()
     (LOGS / "app.log").unlink(missing_ok=True)
+    (LOGS / "app.log").touch()  # host-owned, so test harnesses can append on Linux where the container is root
     PAGER.unlink(missing_ok=True)
     (CONFIG / "maintenance.json").unlink(missing_ok=True)
     (CONFIG / "leak").unlink(missing_ok=True)

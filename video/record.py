@@ -89,6 +89,8 @@ def operator_panel(command: str, lines: list[str]) -> Panel:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--kill-after", type=float, help="seconds after the incident starts to press the kill switch")
+    ap.add_argument("--kill-on-write", action="store_true",
+                    help="press the kill switch as soon as the policy allows a change (lands during the docker command)")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--tail", type=float, default=4.0, help="seconds to keep recording after the run ends")
     ap.add_argument("--key", help="name for this clip in video/out/clips.json (used by assemble.py)")
@@ -136,11 +138,15 @@ def main() -> int:
             incident_seen_at = tick
         if incidents and incident_end_at is None and incidents[0][-1]["type"] == "incident_end":
             incident_end_at, end_event = tick, incidents[0][-1]
-        if args.kill_after and incident_seen_at and not killed and tick - incident_seen_at >= args.kill_after:
-            sandbox.KILL_FILE.parent.mkdir(parents=True, exist_ok=True)
-            sandbox.KILL_FILE.write_text("pressed by the recorder")
+        press = args.kill_after and incident_seen_at and tick - incident_seen_at >= args.kill_after
+        if args.kill_on_write and incidents:  # press the moment the policy allows a change, so it lands mid-command
+            press = press or any(e["type"] == "policy" and e["allowed"] and e["tier"] == "write" for e in incidents[0])
+        if press and not killed:
+            # The real kill command, run exactly as an operator would, with its real output on screen.
+            r = subprocess.run([sys.executable, "-m", "watchkeeper", "kill"], cwd=REPO, env=env,
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
             out_lines.append("$ python -m watchkeeper kill")
-            out_lines.append("KILL SWITCH SET: Watchkeeper stops now; pending tool calls are cancelled.")
+            out_lines.extend(l for l in (r.stdout + r.stderr).splitlines() if l.strip())
             killed = True
         frame = Group(monitor.header(incidents, dict(services) or None), monitor.current(incidents),
                       operator_panel(command, out_lines))

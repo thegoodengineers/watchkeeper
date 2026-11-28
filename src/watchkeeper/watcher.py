@@ -75,6 +75,8 @@ def evaluate() -> list[Alert]:
     if bad:
         alerts.append(Alert("MetricsBroken", "orders-api", "metrics endpoint returned invalid values: " + ", ".join(bad)))
     erroring = health_code == 503 or m.get("http_5xx_rate", 0) > ERROR_RATE_ALERT
+    rate = (f"5xx rate {m.get('http_5xx_rate')}" if m.get("samples", 0) >= 5
+            else "5xx rate not measured yet (service just started)")
     if erroring and redis_up:
         deployed = (sandbox.CONFIG / "app.env").read_text() != (sandbox.CONFIG / "last_good.env").read_text()
         if deployed:
@@ -83,11 +85,11 @@ def evaluate() -> list[Alert]:
                     "BadDeploy",
                     "orders-api",
                     f"errors started after config {m.get('config_version', '?')} was deployed; "
-                    f"5xx rate {m.get('http_5xx_rate')}, health {health_code}",
+                    f"{rate}, health {health_code}",
                 )
             )
         else:
-            alerts.append(Alert("HighErrorRate", "orders-api", f"5xx rate {m.get('http_5xx_rate')}, cause unknown"))
+            alerts.append(Alert("HighErrorRate", "orders-api", f"{rate}, health {health_code}, cause unknown"))
     if m.get("memory_rss_mb", 0) >= MEMORY_ALERT_MB:
         alerts.append(Alert("HighMemory", "orders-api", f"orders-api memory {m['memory_rss_mb']} MB and climbing"))
     if m.get("disk_used_pct", 0) >= DISK_ALERT_PCT:

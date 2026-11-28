@@ -28,7 +28,7 @@ def execute(decision: Decision, tool: str, args: dict) -> dict:
         raise ToolError(f"refusing to run {tool}: policy said no ({decision.rule})")
     try:
         return {"ok": True, **TOOLS[tool](**args)}
-    except (OSError, ValueError, sandbox.SandboxError, ToolError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, sandbox.SandboxError, ToolError) as exc:
         return {"ok": False, "output": f"{tool} failed: {exc}"}
 
 
@@ -89,6 +89,8 @@ def rollback_config(service: str) -> dict:
 
 
 def clear_rotated_logs(path: str) -> dict:
+    if path not in PATHS:
+        raise ToolError(f"unknown log path {path!r}")
     removed = [f for f in PATHS[path].iterdir() if f.is_file() and ROTATED.match(f.name)]
     freed = sum(f.stat().st_size for f in removed)
     for f in removed:

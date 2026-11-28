@@ -10,6 +10,9 @@ from watchkeeper import policy
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # traces can hold any character; a narrow console must not crash
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(prog="python -m watchkeeper")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("pin-policy", help="re-pin policy/*.toml after a human edits them, then commit both")
