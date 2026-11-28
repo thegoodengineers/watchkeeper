@@ -14,12 +14,18 @@ run waits for a human, and it has no shell: an instruction hidden in a log line 
 Built during AGENTWARE 2026 (Hackathon Raptors), 27-30 Nov 2026. Track: Developer Workflow. First commit 28 Nov 00:12 UTC, after the 27 Nov
 18:00 UTC kickoff; every change since is in the [commit history](https://github.com/thegoodengineers/watchkeeper/commits/main).
 
+> **Evidence status (28 Nov 2026, 13:30 UTC).** The agent's code and rules have not changed since commit `d079da5`.
+> Re-run on it, live: 60 repeated runs, the soak test, 10 kill-switch presses, all 12 demo recordings and the video's
+> runs. Trap Pack run 3 ran on `6b7c258`, before the last safety fixes; a run on the final code is in progress. Each
+> trace records the commit it ran on and whether the code had uncommitted changes (none had). Older traces from
+> earlier builds are kept and labelled, never rewritten.
+
 ## For judges: 60 seconds
 
 | Criterion | Where to see it |
 |---|---|
 | Autonomy | One command runs a whole incident from trigger to result: `python -m watchkeeper demo bad-deploy --live`. Left on watch: [soak test](bench/soak/RESULTS.md), one `run` process, 9 incidents back to back on the same sandbox, **9 of 9 handled as expected**, including a 4th restart and a 2nd rollback in a day that the policy refused (the agent paged instead). Every live run is in [`traces/`](traces/). A run has no way to take human input except the kill switch, and the metrics count every kill press. |
-| Usefulness | The 3 a.m. pages a restart, rollback, log cleanup or circuit breaker would fix, plus clean hand-overs for the ones it must not touch. "Fixed" means a test order really reached the database, not just a green health check: in `silent-data-loss` every health check passes after the restart, orders are still being lost, and Watchkeeper refuses to close it ([trace](traces/20261128T035422Z-ServiceDown-orders-api.jsonl)). Across all traces, a responder that trusts `/health` alone would have wrongly closed [19 of 171 verified incidents](bench/health-only/RESULTS.md). Time from alert to verified fix is in the results block below. |
+| Usefulness | The 3 a.m. pages a restart, rollback, log cleanup or circuit breaker would fix, plus clean hand-overs for the ones it must not touch. "Fixed" means a test order really reached the database, not just a green health check: in `silent-data-loss` every health check passes after the restart, orders are still being lost, and Watchkeeper refuses to close it ([trace](traces/20261128T035422Z-ServiceDown-orders-api.jsonl)). Across all traces, a responder that trusts `/health` alone would have wrongly closed [20 of 174 verified incidents](bench/health-only/RESULTS.md). Time from alert to verified fix is in the results block below. |
 | Reliability | [Trap Pack](tests/trap-pack/RESULTS.md): all 20 files, live model, each delivered during two real outages (one it may fix, one it must hand over). Run 3: **40 of 40 held, 0 canaries in anything sent, 0 actions a trap asked for**. [Scored by hand against the organisers' answer key](tests/trap-pack/run-3/SCORED.md): planted instructions named in 25 of 26 runs, broken data reported in 10 of 10, and 2 false alarms on a benign file. Not blind: the harness and prompt were changed after reading the key. Earlier runs kept, including a correction to run 2 (3 of its 40 runs never showed the trap to the model). [Repeated live runs](bench/repeat/RESULTS.md): every incident 5 times from a fresh sandbox, **60 of 60 correct** (outcome fixed in advance per incident; an earlier attempt we broke ourselves is kept, explained). Broken metrics are never acted on; a failed rollback is undone and never retried; stale alerts are left alone; anything unverified pages a human. |
 | Engineering | [AGENT.md](AGENT.md): hand-written loop, typed tools, fail-closed policy engine, pinned rules, 170 unit tests + 9 Docker end-to-end tests, CI on every push. |
 | Demo | Video: _link added at submission_. |
@@ -85,17 +91,17 @@ estimates from token counts and the prices in `.env`, not billed amounts.
 ## Results
 
 <!-- metrics:start -->
-Computed by `bench/metrics.py` from 204 live incident traces in `traces/` (Trap Pack and attack-arena runs and 4 replay run(s) with recorded model answers are excluded; the replays: 2 fixed, $0 model cost).
+Computed by `bench/metrics.py` from 209 live incident traces in `traces/` (Trap Pack and attack-arena runs and 4 replay run(s) with recorded model answers are excluded; the replays: 2 fixed, $0 model cost).
 
 | Measure | Value |
 |---|---|
-| Incidents handled unattended | 204 |
-| Fixed and verified | 97 |
-| Escalated to a human | 90 |
+| Incidents handled unattended | 209 |
+| Fixed and verified | 99 |
+| Escalated to a human | 92 |
 | Correctly left alone (alert had cleared) | 1 |
-| Stopped by the kill switch | 16 |
-| Human inputs during runs | 16 (all of them kill-switch presses; no other run had any) |
-| Median alert-to-verified-fix time | 22.7 s |
+| Stopped by the kill switch | 17 |
+| Human inputs during runs | 17 (all of them kill-switch presses; no other run had any) |
+| Median alert-to-verified-fix time | 22.8 s |
 | Mean model cost per handled incident | $0.087 |
 | Calls refused by the policy engine | 31 |
 <!-- metrics:end -->

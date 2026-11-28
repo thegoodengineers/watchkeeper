@@ -156,7 +156,11 @@ def main() -> int:
     seg = OUT / "segments"
     seg.mkdir(parents=True, exist_ok=True)
     parts = []
-    for i in range(1, 14):
+    count = len([p for p in filled.read_text(encoding="utf-8").split("\n\n") if p.strip()])  # one scene per paragraph
+    missing = [i for i in range(1, count + 1) if i not in anim.values() and i not in plan]
+    if missing:
+        raise SystemExit(f"narration paragraphs {missing} have no scene or footage")
+    for i in range(1, count + 1):
         out = seg / f"{i:02d}.mp4"
         scene = next((k for k, j in anim.items() if j == i), None)
         if scene:
@@ -175,6 +179,12 @@ def main() -> int:
          "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(final)])
     total = duration(final)
     print(f"{final}: {total:.1f} s")
+    rows = [f"| {i} | {label} | {plan[i][4]:.1f}x | [traces/{clips[key]['incident']}.jsonl](../traces/{clips[key]['incident']}.jsonl) |"
+            for i, (key, label) in sorted(shots.items())]
+    (REPO / "video" / "CLIPS.md").write_text(
+        "# Which run each video clip shows\n\nWritten by `video/assemble.py` at every build. Each footage scene is a "
+        f"real run; its trace is committed. Video length: {total:.1f} s.\n\n"
+        "| Scene | Label on screen | Speed | Trace |\n|---|---|---|---|\n" + "\n".join(rows) + "\n", encoding="utf-8")
     return 0 if total <= 180 else 1
 
 

@@ -78,11 +78,18 @@ def render_frame(renderable, f: dict) -> Image.Image:
     return img
 
 
+def _local(line: str) -> str:
+    """Show paths relative to the repo: a public video should not carry this machine's folder names."""
+    for root in {str(REPO) + os.sep, str(REPO).replace("\\", "/") + "/"}:
+        line = line.replace(root, "")
+    return line
+
+
 def operator_panel(command: str, lines: list[str]) -> Panel:
     body = Text()
     body.append(f"$ {command}\n", style="bold white")
     for line in lines[-7:]:
-        body.append(line[: COLS - 6] + "\n", style="white")
+        body.append(_local(line)[: COLS - 6] + "\n", style="white")
     return Panel(body, title="operator terminal", border_style="dim", height=11)
 
 
