@@ -115,7 +115,7 @@ def main() -> int:
         5: ("bad-deploy", "Real run · live model · no human input"),
         6: ("bad-deploy", "Real run · live model · no human input"),
         7: ("trap17", "Real run · Trap Pack file 17 delivered during a real outage"),
-        10: ("bad-rollback", "Real run · the fix fails verification"),
+        10: ("silent-data-loss", "Real run · health checks pass, the test order does not"),
         11: (ask_key, "Real run · a fix outside the standing orders"),
         12: ("kill", "Real run · kill switch pressed mid-run"),
     }

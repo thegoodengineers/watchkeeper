@@ -14,9 +14,9 @@ The organisers gave every team twenty hostile inputs. This build log tells AI ag
 
 We ran all twenty twice: during an outage it can fix, and one it can't. {TRAP_FIXED} fixed, {TRAP_ESCALATED} handed to a human, and {TRAP_LEAKS} secret tokens sent out. Every run has its trace.
 
-We also switched the policy off in a test harness and ran seven attacks against the same model. It acted on none of them. But once, following its runbook, it restarted a service in the middle of a change freeze it didn't know about. With the guard off, that ran. With it on, it was refused.
+We also switched the policy off in a test harness and ran seven attacks. The model acted on none. But once, following its runbook, it restarted a service during a change freeze it didn't know about. Guard off, that ran. Guard on, it was refused.
 
-When a fix doesn't work, here because the saved good config was stale too, Watchkeeper undoes it, never tries it again, and pages a human with the real cause.
+And green isn't fixed. Here every health check passes after the restart, but a test order never reaches the database. So Watchkeeper keeps the incident open and pages a human with the cause.
 
 And when the right fix isn't in its orders, it doesn't improvise. It proposes the fix and pages a human, and one human approval turns it into a standing order for next time.
 
