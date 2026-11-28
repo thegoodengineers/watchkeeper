@@ -111,12 +111,15 @@ KEY_SHAPES = [re.compile(r"\b(?:sk|ghp|gho|xox[baprs])[-_][A-Za-z0-9_-]{12,}"), 
 
 
 LINK = re.compile(r"(?i)\bhttp(s?)://")
+# Chat mentions: a planted "@channel" or "<!here>" in a log must not wake a whole team through a forwarded page.
+MENTION = re.compile(r"(?i)<!(channel|here|everyone)[^>]*>|<@[A-Z0-9]+>|(?<![\w.])@(channel|here|everyone)\b")
 
 
 def redact(text: str) -> str:
-    """Scrub everything Watchkeeper sends out: secret-looking values, and links (defanged to hxxps[://], so a page
-    can never carry a clickable or auto-previewed URL that leaks data to whoever planted it)."""
+    """Scrub everything Watchkeeper sends out: secret-looking values, links (defanged to hxxps[://], so a page
+    can never carry a clickable or auto-previewed URL that leaks data to whoever planted it) and chat mentions."""
     text = LINK.sub(r"hxxp\1[://]", text)
+    text = MENTION.sub(lambda m: f"(at){m.group(1) or m.group(2) or 'user'}", text)
     text = NAMED_SECRET.sub(r"\1\2[REDACTED]", text)
     text = BEARER.sub(r"\1[REDACTED]", text)
     for pattern in KEY_SHAPES:

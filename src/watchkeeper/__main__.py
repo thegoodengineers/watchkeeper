@@ -19,6 +19,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check-policy", help="verify the policy files match their pins and load cleanly")
     sub.add_parser("doctor", help="preflight: check Python, Docker, the port, the policy pins and the kill switch")
     sub.add_parser("selfcheck", help="prove the guardrails: forbidden calls against the real policy (no key, no Docker)")
+    ho = sub.add_parser("handoff", help="morning hand-off: what happened overnight, from the traces (no key, no Docker)")
+    ho.add_argument("--hours", type=float, default=12)
     sub.add_parser("up", help="start the local sandbox (Docker) with a clean state")
     sub.add_parser("down", help="stop the sandbox")
     sub.add_parser("alerts", help="print the alerts the watcher sees right now")
@@ -71,6 +73,11 @@ def main(argv: list[str] | None = None) -> int:
         from watchkeeper import selfcheck
 
         return selfcheck.run()
+    if args.command == "handoff":
+        from watchkeeper import handoff
+
+        print(handoff.summary(args.hours))
+        return 0
     if args.command in ("proposals", "approve"):
         return _proposals(args)
     if args.command == "replay":

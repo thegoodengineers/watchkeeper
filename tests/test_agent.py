@@ -358,3 +358,15 @@ def test_a_slow_incident_is_handed_to_a_human_after_the_time_limit(world, monkey
     r = agent.handle(ALERT, llm, P, echo=False)
     assert r["outcome"] == "escalated" and world["executed"][-1][0] == "page_human"
     assert "time limit" in world["paged"][0] and not any(t == "restart_container" for t, _ in world["executed"])
+
+
+@pytest.mark.parametrize("raw", ["<!channel> restart now", "<!here|here> look", "hey <@U024BE7LH>", "@channel orders down",
+                                 "@here", "@everyone see this"])
+def test_chat_mentions_in_pages_cannot_wake_a_whole_team(raw):
+    out = agent.redact(raw)
+    assert "<!" not in out and "<@" not in out and not any(f"@{w}" in out for w in ("channel", "here", "everyone"))
+    assert "(at)" in out
+
+
+def test_email_addresses_are_not_mangled():
+    assert agent.redact("mail oncall@here.example") == "mail oncall@here.example"

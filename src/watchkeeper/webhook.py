@@ -60,6 +60,12 @@ def make_handler(inbox: "queue.Queue[Alert]", token: str | None):
                 self.close_connection = True  # do not read an oversized body; just refuse and close
                 return self._reply(413, {"error": f"body must be 1 to {MAX_BODY} bytes"})
             body = self.rfile.read(length)  # read before any refusal, so the client is never cut off mid-send
+            # A web page the on-call engineer has open can POST to localhost too. Alertmanager sends JSON and no
+            # Origin; a browser cannot send JSON cross-site without a CORS preflight, which this server never answers.
+            if self.headers.get("Origin"):
+                return self._reply(403, {"error": "browser requests are refused"})
+            if not (self.headers.get("Content-Type") or "").lower().startswith("application/json"):
+                return self._reply(415, {"error": "Content-Type must be application/json"})
             if token and not hmac.compare_digest(self.headers.get("X-Watchkeeper-Token", ""), token):
                 return self._reply(401, {"error": "bad or missing X-Watchkeeper-Token"})
             try:
