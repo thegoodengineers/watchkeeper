@@ -146,7 +146,9 @@ def main() -> int:
         time.sleep(max(0.0, 0.5 - (time.time() - tick)))
 
     subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", "-framerate", "2", "-i", str(frames_dir / "frame_%05d.png"),
+        # encode at the real capture rate (rendering a frame takes ~0.6 s), so video time equals real time
+        ["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{i / (time.time() - started):.4f}",
+         "-i", str(frames_dir / "frame_%05d.png"),
          "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-crf", "18", str(args.out)],
         check=True,
     )

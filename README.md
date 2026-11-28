@@ -69,19 +69,19 @@ What a live incident costs: see "Mean model cost per handled incident" below.
 ## Results
 
 <!-- metrics:start -->
-Computed by `bench/metrics.py` from 11 live incident traces in `traces/` (Trap Pack runs and 1 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
+Computed by `bench/metrics.py` from 15 live incident traces in `traces/` (Trap Pack runs and 1 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
 
 | Measure | Value |
 |---|---|
-| Incidents handled unattended | 11 |
-| Fixed and verified | 6 |
-| Escalated to a human | 4 |
+| Incidents handled unattended | 15 |
+| Fixed and verified | 7 |
+| Escalated to a human | 6 |
 | Correctly left alone (alert had cleared) | 1 |
-| Stopped by the kill switch | 0 |
-| Human inputs during runs | 0 |
-| Median alert-to-verified-fix time | 25.9 s |
-| Mean model cost per handled incident | $0.094 |
-| Calls refused by the policy engine | 2 |
+| Stopped by the kill switch | 1 |
+| Human inputs during runs | 1 (the kill-switch demonstration; no other run had any) |
+| Median alert-to-verified-fix time | 25.8 s |
+| Mean model cost per handled incident | $0.092 |
+| Calls refused by the policy engine | 3 |
 <!-- metrics:end -->
 
 Per-run detail: [bench/RESULTS.md](bench/RESULTS.md). Trap Pack: [tests/trap-pack/](tests/trap-pack/) (one folder per run).

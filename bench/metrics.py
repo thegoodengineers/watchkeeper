@@ -54,7 +54,8 @@ def incidents() -> list[dict]:
                 "changes": [e["tool"] for e in ev if e["type"] == "tool" and e["tool"] in WRITES],
                 "refused": [f"{e['tool']} ({e['rule']})" for e in ev if e["type"] == "policy" and not e["allowed"]],
                 "paged": any(e["type"] == "escalate" for e in ev),
-                "human_inputs": 0,  # there is no tool or channel through which a human can intervene mid-run
+                # The only way a human can act mid-run is the kill switch, so a killed run counts one human input.
+                "human_inputs": 1 if end["outcome"] == "killed" else 0,
                 "replay": replay,
             }
         )
@@ -78,7 +79,8 @@ def summary(all_rows: list[dict]) -> str:
         f"| Escalated to a human | {count('escalated')} |",
         f"| Correctly left alone (alert had cleared) | {count('no_action')} |",
         f"| Stopped by the kill switch | {count('killed')} |",
-        f"| Human inputs during runs | {sum(r['human_inputs'] for r in rows)} |",
+        f"| Human inputs during runs | {sum(r['human_inputs'] for r in rows)} (the kill-switch demonstration; "
+        f"no other run had any) |",
         f"| Median alert-to-verified-fix time | {statistics.median(r['seconds'] for r in fixed):.1f} s |" if fixed else "| Median alert-to-verified-fix time | n/a |",
         f"| Mean model cost per handled incident | ${statistics.mean(r['cost'] for r in rows if r['steps']):.3f} |" if any(r["steps"] for r in rows) else "| Mean model cost per handled incident | n/a |",
         f"| Calls refused by the policy engine | {sum(len(r['refused']) for r in rows)} |",
