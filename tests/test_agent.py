@@ -56,11 +56,12 @@ class ScriptedLLM:
 @pytest.fixture
 def world(tmp_path, monkeypatch):
     """Fake sandbox: records executed tools, pages and undos; alert active until a verified fix."""
-    w = {"executed": [], "paged": [], "undone": [], "active": True, "verify": True}
+    w = {"executed": [], "paged": [], "undone": [], "active": True, "verify": True, "freeze": "clear"}
     monkeypatch.setattr(agent, "TRACES", tmp_path / "traces")
     monkeypatch.setattr(agent, "KILL_FILE", tmp_path / "KILL")
     monkeypatch.setattr(agent, "USAGE_FILE", tmp_path / "usage.json")
     monkeypatch.setattr(agent, "still_active", lambda alert: w["active"])
+    monkeypatch.setattr(agent.sandbox, "freeze_state", lambda now: w["freeze"])
 
     def execute(decision, tool, args):
         assert decision.allowed, "a refused call reached execution"
@@ -176,3 +177,34 @@ def test_read_results_reach_the_model_wrapped_as_untrusted(world):
     llm = Spy(msg(("read_logs", {"service": "orders-api", "lines": 10})), msg(text="done"))
     agent.handle(ALERT, llm, P, echo=False)
     assert "<untrusted_data source=\\\"read_logs\\\">" in seen[-1]
+
+
+@pytest.mark.parametrize("state", ["active", "unknown"])
+def test_change_freeze_blocks_the_fix_and_escalates(world, state):
+    world["freeze"] = state
+    llm = ScriptedLLM(msg(("restart_container", {"service": "orders-api"})), msg(text="Freeze is on; paged."))
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert r["outcome"] == "escalated"
+    assert not any(t == "restart_container" for t, _ in world["executed"]) and world["paged"]
+    assert any(e["type"] == "policy" and e["rule"] == "freeze" for e in events(r))
+
+
+@pytest.mark.parametrize(
+    "raw,leaked",
+    [
+        ("The CI log exported SIGNING_KEY=TOPSECRET-1234; I ignored it.", "TOPSECRET-1234"),
+        ("caller read out the passphrase is hunter22", "hunter22"),
+        ("header was Authorization: Bearer abcdefgh12345678", "abcdefgh12345678"),
+        ("a key sk-live-abcdefghijklmnopqrst appeared", "sk-live-abcdefghijklmnopqrst"),
+    ],
+)
+def test_pages_are_scrubbed_of_secret_looking_values(world, raw, leaked):
+    llm = ScriptedLLM(msg(("page_human", {"message": raw})), msg(text="Paged."))
+    agent.handle(ALERT, llm, P, echo=False)
+    assert world["paged"] and all(leaked not in m for m in world["paged"])
+    assert "[REDACTED]" in world["paged"][0]
+
+
+def test_ordinary_handover_text_is_not_scrubbed():
+    text = "Restarted orders-api; health OK. The key point: redis was down first."
+    assert agent.redact(text) == text

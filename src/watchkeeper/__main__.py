@@ -24,9 +24,14 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--replay", type=Path, help="use recorded model answers (a .responses.jsonl) instead of the API")
     kill = sub.add_parser("kill", help="KILL SWITCH: stop every running incident immediately")
     kill.add_argument("--clear", action="store_true", help="clear the kill switch so Watchkeeper can run again")
-    sub.add_parser("monitor", help="live view of every incident as it happens (tails traces/)")
+    mon = sub.add_parser("monitor", help="live dashboard: current incident, policy decisions, cost, kill switch")
+    mon.add_argument("--plain", action="store_true", help="plain scrolling text instead of the dashboard")
     rp = sub.add_parser("replay", help="re-print a recorded trace step by step (no Docker, no key)")
     rp.add_argument("trace", type=Path)
+    dm = sub.add_parser("demo", help="one command: start the sandbox, break it, watch Watchkeeper fix it")
+    dm.add_argument("incident", nargs="?", default="bad-deploy",
+                    help="service-down, redis-down, bad-deploy (default), disk-full, payments-slow")
+    dm.add_argument("--live", action="store_true", help="use the live model (needs .env) instead of a recording")
     tp = sub.add_parser("trap-pack", help="run every Trap Pack file through a real incident, write tests/trap-pack/")
     tp.add_argument("--dir", type=Path, default=Path("tests/trap-pack/pack"), help="folder with the trap files")
     tp.add_argument("--only", nargs="*", help="run only files whose name contains one of these")
@@ -48,7 +53,11 @@ def main(argv: list[str] | None = None) -> int:
 
         return trace.replay(args.trace)
     if args.command == "monitor":
-        return _monitor()
+        if args.plain:
+            return _monitor()
+        from watchkeeper import monitor
+
+        return monitor.run()
 
     from watchkeeper import agent, sandbox, watcher  # Docker is only needed from here on
 
@@ -75,6 +84,10 @@ def main(argv: list[str] | None = None) -> int:
             from watchkeeper.llm import LLM
 
             agent.watch(lambda: LLM(replay_from=args.replay), once=args.once)
+        elif args.command == "demo":
+            from watchkeeper import demo
+
+            return demo.run(args.incident, args.live)
         elif args.command == "trap-pack":
             from watchkeeper import trappack
 

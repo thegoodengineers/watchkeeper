@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      - name: Policy files match their pins
+        run: python -m watchkeeper check-policy
+
+      - name: No secrets committed
+        run: |
+          if git grep -nE 'sk-ant-[A-Za-z0-9_-]{10,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY' -- . ':!.github/workflows/ci.yml'; then
+            echo "Possible secret committed"; exit 1
+          fi
+          test ! -e .env
+
+      - name: Provider SDK is used in the adapter only
+        run: |
+          if git grep -nE '^\s*(import|from) anthropic' -- 'src/**' 'tests/**' ':!src/watchkeeper/llm.py'; then
+            echo "Only src/watchkeeper/llm.py may import the provider SDK"; exit 1
+          fi
+
+      - name: Tests (unit tests, plus the Docker sandbox end-to-end tests)
+        run: python -m pytest -v
+
+      - name: Benchmark numbers in the README match the traces
+        run: python bench/metrics.py --check

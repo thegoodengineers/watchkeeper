@@ -54,7 +54,7 @@ def read_logs(service: str, lines: int) -> dict:
     if service == "orders-api" and app_log.is_file():  # the application log on the shared log volume
         with app_log.open(encoding="utf-8", errors="replace") as f:
             return {"output": "".join(f.readlines()[-lines:])[-20000:]}
-    r = sandbox.compose("logs", "--no-color", "--no-log-prefix", "--tail", str(lines), service, timeout=30)
+    r = sandbox.compose("logs", "--no-color", "--no-log-prefix", "--tail", str(lines), service, timeout=30, cancellable=True)
     return {"output": (r.stdout + r.stderr)[-20000:]}
 
 
@@ -71,7 +71,7 @@ def read_runbook(alert: str) -> dict:
 
 
 def restart_container(service: str) -> dict:
-    r = sandbox.compose("restart", service)
+    r = sandbox.compose("restart", service, cancellable=True)
     if r.returncode != 0:
         raise ToolError(r.stderr.strip()[-500:])
     time.sleep(2)

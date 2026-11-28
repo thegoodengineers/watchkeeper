@@ -41,7 +41,7 @@ def run_checks(policy: Policy, alert: str, target: str) -> dict[str, bool]:
     return results
 
 
-def verify(policy: Policy, alert: str, target: str, timeout: float = 75, interval: float = 3) -> tuple[bool, dict]:
+def verify(policy: Policy, alert: str, target: str, timeout: float = 45, interval: float = 3) -> tuple[bool, dict]:
     """Poll until every check passes or the timeout runs out. Returns (passed, last results)."""
     if alert not in policy.postconditions:
         return False, {"no_postconditions": False}

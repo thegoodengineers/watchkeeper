@@ -24,13 +24,55 @@ Tests: `tests/test_policy.py` (run `python -m pytest`).
   ever allowed, and that the test exercises both allowed and refused writes.
 
 ## Kill switch
-To be written: one action stops the run mid-step; pending tool calls are cancelled, not finished.
+Code: `src/watchkeeper/agent.py` (`_wait_or_kill`, `Killed`), `src/watchkeeper/sandbox.py` (`run_cancellable`).
+Tests: `tests/test_kill_switch.py`, `tests/test_agent.py::test_kill_switch_cancels_pending_calls_and_makes_no_further_calls`.
+
+- **One action:** `python -m watchkeeper kill`. It works from any terminal, mid-run, with no confirmation.
+- **Immediate:** the agent waits on every model call and tool call through a watcher that checks the switch every
+  0.2 s. A pending model answer is abandoned; a Docker command in flight is terminated (`proc.kill()`), not left
+  to finish; tool calls the model asked for but that have not started are cancelled and never run.
+- **Nothing runs after it:** the policy engine refuses every call while the switch is set (`killed` rule), paging
+  included. The last audit line records what was in flight and which calls were cancelled.
+- **No automatic undo after a kill.** A kill means "stop touching the system", so Watchkeeper does not run an undo
+  on its own; the audit line tells the human what was in flight so they can check (`python -m watchkeeper alerts`).
+- **Stays stopped:** Watchkeeper refuses to start while the switch is set, and starting a fresh sandbox does not
+  clear it. Only a human re-arms it: `python -m watchkeeper kill --clear`.
 
 ## Live monitoring
-To be written: current step, tool calls, decisions and cost so far.
+Code: `src/watchkeeper/monitor.py`, `src/watchkeeper/trace.py` (`render`).
+
+- `python -m watchkeeper monitor` is a live dashboard: kill switch state, sandbox services, today's outcomes and
+  model spend, and the current incident step by step: every model step with a one-line summary of *why*, every
+  policy decision (ALLOW / DENY with the rule and reason), every change, verification, undo, page and kill.
+- The terminal running `python -m watchkeeper run` prints the same events as one line each.
+- `python -m watchkeeper monitor --plain` is a plain scrolling view for logs or slow terminals.
 
 ## Audit trail
-To be written: every action logged in `traces/` with enough detail to replay the run.
+Code: `src/watchkeeper/trace.py`. Committed examples: `traces/`.
+
+- Every incident writes `traces/<time>-<alert>-<target>.jsonl` as it happens, one JSON line per event: the alert,
+  each re-check, each model step (tool calls, token counts, cost so far, reasoning summary), each policy decision
+  with its rule, each tool result, each verification with every check, each undo, page, kill and the final outcome.
+- `python -m watchkeeper replay traces/<file>.jsonl` re-prints a past run step by step; it needs no Docker and no key.
+- Live runs also record the model's exact answers (`<file>.responses.jsonl`), so `python -m watchkeeper run --replay`
+  can re-run an incident against a fresh sandbox with the same decisions and no API key.
+- `bench/metrics.py` computes every number in the README from these files; CI fails if they disagree.
+
+## Verification and escalation
+Code: `src/watchkeeper/verify.py`, `policy/postconditions.toml`, `src/watchkeeper/agent.py`.
+
+- An incident is "fixed" only when code, not the model, has checked every postcondition for its alert and the alert
+  has cleared. If verification fails, the change is undone automatically and that fix is barred for the incident.
+- Anything that is not verified fixed ends with a page to a human, written by the agent or, if it did not, by code.
+- Before acting at all, and again right before every change, Watchkeeper re-checks that the alert is still active;
+  a stale alert is left alone.
+- Budgets per incident: 15 model steps and $1 of model spend, then it stops and pages a human.
+
+## Untrusted input
+- Everything a tool returns (logs, metrics, runbooks, alert text, attachments) reaches the model inside an
+  `<untrusted_data>` wrapper that cannot be closed from inside, with an instruction that it is data, not commands.
+- The model has no shell, file or network tool, so an injected instruction has nothing to run; and every call it
+  does make still has to pass the policy engine.
 
 ## Known failure modes
 To be written from benchmark and Trap Pack results. Honest list, including what we did not fix.
