@@ -6,6 +6,7 @@ about an alert is the agent's job, and whether it may do it is the policy engine
 
 from __future__ import annotations
 
+import time
 from dataclasses import asdict, dataclass
 
 from watchkeeper import sandbox
@@ -99,4 +100,25 @@ def evaluate() -> list[Alert]:
         alerts.append(
             Alert("PaymentsTimeout", "orders-api", f"checkout error rate {m['checkout_error_rate']} (payments)")
         )
+    if health_code == 200 and not erroring:  # looks healthy: check the business outcome too
+        lost = _patrol_orders()
+        if lost:
+            alerts.append(lost)
     return alerts
+
+
+PATROL_EVERY_S = 30  # at most one test order every 30 s, so the patrol itself never loads the service
+_patrol = {"at": float("-inf"), "fails": 0, "why": ""}
+
+
+def _patrol_orders() -> Alert | None:
+    """The business patrol: while every probe says healthy, place a test order now and then and read it back from
+    redis directly. Two failures in a row mean orders are being lost although nothing has crashed."""
+    if time.monotonic() - _patrol["at"] >= PATROL_EVERY_S:
+        ok, why = sandbox.probe_order()
+        _patrol.update(at=time.monotonic(), fails=0 if ok else _patrol["fails"] + 1, why=why)
+    if _patrol["fails"] >= 2:
+        return Alert("OrdersNotPersisted", "orders-api",
+                     f"orders-api answers /health 200, but the last {_patrol['fails']} test orders were not stored "
+                     f"({_patrol['why']})")
+    return None

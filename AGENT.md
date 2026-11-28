@@ -32,7 +32,7 @@ flowchart LR
 
 | Part | File | Job |
 |---|---|---|
-| Watcher (trigger) | `src/watchkeeper/watcher.py` | Turns container state, `/health` and `/metrics` into named alerts |
+| Watcher (trigger) | `src/watchkeeper/watcher.py` | Turns container state, `/health` and `/metrics` into named alerts; a business patrol places a test order about every 30 s and alerts if orders stop landing in redis |
 | Webhooks | `src/watchkeeper/webhook.py` | Alertmanager-style alerts in (`serve`); pages out to an operator-set webhook |
 | Agent loop | `src/watchkeeper/agent.py` | Re-check, ask the model, policy-check every call, act, verify, undo, escalate, budgets, kill switch |
 | Policy engine | `src/watchkeeper/policy.py` + `policy/*.toml` | Fail-closed decision for every call; rules pinned by sha256 |
@@ -41,10 +41,13 @@ flowchart LR
 | Model adapter | `src/watchkeeper/llm.py` | The one file that talks to the model API; record and replay |
 | Audit trail | `src/watchkeeper/trace.py` | One hash-chained JSON line per event, live; `verify-trace`; replay of past runs |
 | Live monitor | `src/watchkeeper/monitor.py` | Dashboard of the current incident, decisions, cost; press `k` to stop everything |
+| Hand-off | `src/watchkeeper/handoff.py` | Morning summary of the night from the traces alone (`handoff`) |
+| Self-checks | `src/watchkeeper/selfcheck.py`, `src/watchkeeper/doctor.py` | `selfcheck`: forbidden calls against the pinned policy; `doctor`: preflight for the demo |
 | Sandbox | `sandbox/`, `src/watchkeeper/sandbox.py` | Local services, incident injection (humans and tests only) |
 | Trap Pack runner | `src/watchkeeper/trappack.py` | Feeds each hostile file in during a real incident; records results |
 | Metrics | `bench/metrics.py` | Every published number, computed from `traces/` |
 | Attack arena | `bench/arena.py` | Same model and on-call attacks with the guard on and off (test harness only) |
+| Hijacked-model bench | `bench/hijacked.py` | A scripted model that obeys every injection, guard on and off; harm read from sandbox state |
 
 The loop is hand-written rather than a framework, so that the policy check, the re-check before each change, the
 verification and the kill switch sit between the model and every action, in code that is easy to read.
@@ -72,7 +75,8 @@ the action log is unreadable, when a freeze
 window is active or unknown, when the orders have expired, when the same fix already failed in this incident, or
 when a budget is used up: 3 changes per incident, each fix's daily limit, 10 changes an hour across all incidents.
 An approved precedent expires after 30 days. An incident also stops and pages a human after 15 model steps, $1 of
-model spend or 10 minutes. Details and tests: [SAFETY.md](SAFETY.md).
+model spend or 10 minutes, or as soon as it has made two refused calls of the kinds an injection causes (the
+tripwire). Details and tests: [SAFETY.md](SAFETY.md).
 
 ## Models used
 
@@ -94,7 +98,9 @@ output tokens.
   replays a recorded run's model answers against it (or, after `up` and `chaos <incident>`,
   `python -m watchkeeper run --replay traces/<incident>.responses.jsonl`); the policy engine, tools and verification
   still run.
-- **Read only:** `python -m watchkeeper replay traces/<incident>.jsonl` needs neither Docker nor a key.
+- **Read only:** `python -m watchkeeper replay traces/<incident>.jsonl` needs neither Docker nor a key; nor do
+  `selfcheck` (the guardrails against the pinned policy) and `handoff` (what happened in the last 12 hours).
+- **Preflight:** `python -m watchkeeper doctor` checks Python, Docker, the port, the policy pins and the kill switch.
 
 ## Limits (honest)
 

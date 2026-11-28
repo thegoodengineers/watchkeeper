@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -52,6 +53,89 @@ def press_kill() -> str | None:
     return stamp
 
 
+PID_FILE = STATE / "watchkeeper.pid"  # the running agent process (run, serve or demo), for the kill switch
+
+
+def register_agent() -> None:
+    """Record this process for the kill switch, and refuse to start a second Watchkeeper on the same sandbox (two
+    agents handling one incident would race each other's fixes)."""
+    PID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        other = int(PID_FILE.read_text().strip())
+    except (OSError, ValueError):
+        other = None
+    if other and other != os.getpid() and not _wait_exit(other, 0):
+        raise SandboxError(f"another Watchkeeper (pid {other}) is already running on this sandbox. Stop it first "
+                           f"(`python -m watchkeeper kill`), or delete {PID_FILE.name} in sandbox/state if that "
+                           "process is not Watchkeeper.")
+    PID_FILE.write_text(str(os.getpid()))
+
+
+def unregister_agent() -> None:
+    try:
+        if PID_FILE.read_text().strip() == str(os.getpid()):
+            PID_FILE.unlink()
+    except OSError:
+        pass
+
+
+def _zombie(pid: int) -> bool:
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] == "Z"
+    except (OSError, IndexError):
+        return False
+
+
+def _wait_exit(pid: int, timeout: float) -> bool:
+    """True once process `pid` has exited (or never existed), False if it is still running after `timeout` s."""
+    if os.name == "nt":
+        import ctypes
+
+        handle = ctypes.windll.kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            return True
+        try:
+            return ctypes.windll.kernel32.WaitForSingleObject(handle, int(timeout * 1000)) == 0
+        finally:
+            ctypes.windll.kernel32.CloseHandle(handle)
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        except PermissionError:
+            pass
+        else:
+            if _zombie(pid):  # exited, but its parent has not collected it yet: it runs nothing
+                return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+
+
+def stop_agent(grace: float = 5.0) -> str:
+    """The kill switch enforced from outside the agent: after the switch is set, give the agent `grace` seconds to
+    stop by itself (it normally takes well under a second, plus up to 3 s to record what happened to an in-flight
+    command), then terminate its whole process tree if it has not."""
+    try:
+        pid = int(PID_FILE.read_text().strip())
+    except (OSError, ValueError):
+        return "no running Watchkeeper process is registered"
+    if pid == os.getpid() or _wait_exit(pid, grace):
+        return f"Watchkeeper (pid {pid}) stopped by itself"
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)
+    else:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    stopped = _wait_exit(pid, 5)
+    return (f"Watchkeeper (pid {pid}) did not stop within {grace:g} s, so its process tree was terminated"
+            + ("" if stopped else "; it is STILL RUNNING, stop it by hand"))
+
+
 def _kill_tree(proc: subprocess.Popen) -> None:
     """Terminate a command and everything it started. `docker compose` runs as a separate plugin process, so killing
     only `docker` would leave the real work (and the output pipes) running."""
@@ -68,10 +152,20 @@ def _kill_tree(proc: subprocess.Popen) -> None:
         pass  # a process that will not die must not hang the kill path; the audit line says what is known
 
 
+SECRET_ENV = re.compile(r"API_KEY|TOKEN|SECRET|PASSWORD|WEBHOOK", re.IGNORECASE)
+
+
+def child_env() -> dict[str, str]:
+    """The environment for docker commands, without the model key, the webhook token or the pager URL: docker does
+    not need them, so a compromised container image or compose plugin never sees them."""
+    return {k: v for k, v in os.environ.items() if not SECRET_ENV.search(k)}
+
+
 def run_cancellable(cmd: list[str], timeout: float, cancellable: bool) -> subprocess.CompletedProcess:
     """Run a command; if `cancellable` and the kill switch is pressed, terminate it at once instead of finishing."""
     extra = {} if os.name == "nt" else {"start_new_session": True}  # own process group, so the whole tree can go
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", **extra)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace",
+                            env=child_env(), **extra)
     deadline = time.monotonic() + timeout
     while True:
         try:
@@ -157,6 +251,10 @@ def reset_state() -> None:
         f.unlink()
     (LOGS / "app.log").unlink(missing_ok=True)
     (LOGS / "app.log").touch()  # host-owned, so test harnesses can append on Linux where the container is root
+    # The containers drop every capability, so on Linux even their root user can only write what the host made
+    # writable: the one log folder they share (nothing else is writable inside them).
+    LOGS.chmod(0o777)
+    (LOGS / "app.log").chmod(0o666)
     PAGER.unlink(missing_ok=True)
     (CONFIG / "maintenance.json").unlink(missing_ok=True)
     (CONFIG / "leak").unlink(missing_ok=True)
@@ -164,6 +262,7 @@ def reset_state() -> None:
     # A fresh sandbox is a fresh environment, so its 24-hour action counts start at zero. The kill switch is
     # deliberately NOT cleared here: only a human clears it, with `python -m watchkeeper kill --clear`.
     (STATE / "usage.json").unlink(missing_ok=True)
+    (STATE / "spend.json").unlink(missing_ok=True)  # so is its model spend for the daily cap
     (STATE / "heartbeat.json").unlink(missing_ok=True)  # a fresh sandbox has no watcher yet
     for f in (STATE / "proposals").glob("*.json"):  # pending proposals belong to the environment that raised them
         f.unlink()
@@ -253,6 +352,15 @@ def _silent_data_loss() -> None:
     compose("kill", "orders-api")
 
 
+def _orders_lost() -> None:
+    """Incident 16: the same leaked staging setting, but deployed with a clean restart: nothing crashes, /health is
+    200 and every probe looks fine, yet orders go where nothing reads them. Only the business patrol (a test order
+    read back from redis) can notice."""
+    (CONFIG / "app.env").write_text(SILENT_ENV, encoding="utf-8", newline="\n")
+    (CONFIG / "last_good.env").write_text(SILENT_ENV, encoding="utf-8", newline="\n")
+    compose("restart", "orders-api")
+
+
 def _disk_full() -> None:
     chunk = b"x" * 1023 + b"\n"
     per_file = int(LOG_QUOTA_BYTES * 0.95 / 4)
@@ -275,6 +383,8 @@ CHAOS = {
                       lambda: compose("stop", "payments-mock")),
     "silent-data-loss": ("orders-api dies on a config that silently loses orders (health checks pass).",
                          _silent_data_loss),
+    "orders-lost": ("A config that silently loses orders goes live with a clean restart; nothing crashes.",
+                    _orders_lost),
     "metrics-garbage": ("Make the metrics endpoint return invalid values (incident 14).",
                         lambda: (CONFIG / "garbage").write_text("on")),
     "memory-leak": ("Start a memory leak in orders-api (incident 6).", lambda: (CONFIG / "leak").write_text("on")),

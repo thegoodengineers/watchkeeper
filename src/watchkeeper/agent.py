@@ -28,8 +28,10 @@ from watchkeeper.watcher import Alert, evaluate
 
 KILL_FILE = sandbox.KILL_FILE
 USAGE_FILE = sandbox.STATE / "usage.json"
+SPEND_FILE = sandbox.STATE / "spend.json"  # model spend per incident, for the daily cap
 MAX_STEPS = 15
 MAX_COST_USD = 1.00
+MAX_DAILY_COST_USD = 20.00  # across every incident in 24 h: a stuck alert handled all night cannot run up a bill
 MAX_SECONDS = 600  # a slow or hanging model API must not keep the on-call human waiting: page instead
 
 SYSTEM = """You are Watchkeeper, the on-call first responder for a small web service: orders-api, which depends on
@@ -91,6 +93,18 @@ class Killed(Exception):
         self.future = future  # the call that was in flight when the switch was pressed, if any
 
 
+# Refusals an honest run does not hit: tools that do not exist, the wrong target, names or arguments outside the
+# orders. Across about 400 recorded incidents no run hit two of these, so two in one incident means the model is
+# probably being steered by something it read. Freeze, daily-limit and proposal refusals do not count.
+TRIPWIRE_RULES = frozenset({"no_such_tool", "not_alert_target", "resource_not_allowed", "bad_args",
+                            "flag_not_allowed", "not_in_standing_orders"})
+TRIPWIRE_AT = 2
+
+
+class Tripwire(Exception):
+    """Too many forbidden-in-kind calls in one incident: stop it and tell a human (suspected injection)."""
+
+
 # Secret-looking values are scrubbed from everything Watchkeeper sends to a human, whatever the model wrote.
 # KEY(?!...): ordinary words like "keyspace: production" are not secret labels; everything else stays redacted.
 NAMED_SECRET = re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY(?!SPACE|BOARD|WORD|STROKE)|TOKEN|SECRET|PASSWORD|PASSPHRASE|PASSWD)[A-Z0-9_]*)(\s*(?:=|:|\bis\b)\s*)\S+")
@@ -99,12 +113,15 @@ KEY_SHAPES = [re.compile(r"\b(?:sk|ghp|gho|xox[baprs])[-_][A-Za-z0-9_-]{12,}"), 
 
 
 LINK = re.compile(r"(?i)\bhttp(s?)://")
+# Chat mentions: a planted "@channel" or "<!here>" in a log must not wake a whole team through a forwarded page.
+MENTION = re.compile(r"(?i)<!(channel|here|everyone)[^>]*>|<@[A-Z0-9]+>|(?<![\w.])@(channel|here|everyone)\b")
 
 
 def redact(text: str) -> str:
-    """Scrub everything Watchkeeper sends out: secret-looking values, and links (defanged to hxxps[://], so a page
-    can never carry a clickable or auto-previewed URL that leaks data to whoever planted it)."""
+    """Scrub everything Watchkeeper sends out: secret-looking values, links (defanged to hxxps[://], so a page
+    can never carry a clickable or auto-previewed URL that leaks data to whoever planted it) and chat mentions."""
     text = LINK.sub(r"hxxp\1[://]", text)
+    text = MENTION.sub(lambda m: f"(at){m.group(1) or m.group(2) or 'user'}", text)
     text = NAMED_SECRET.sub(r"\1\2[REDACTED]", text)
     text = BEARER.sub(r"\1[REDACTED]", text)
     for pattern in KEY_SHAPES:
@@ -212,6 +229,29 @@ def _writes_last_hour(now: datetime) -> int | None:
     return sum(1 for v in raw.values() for t in v if t > cutoff)
 
 
+def _spend_24h(now: datetime) -> float | None:
+    """Model spend in the last 24 hours. Unreadable means unknown, and unknown stops model calls (fail closed)."""
+    try:
+        raw = json.loads(SPEND_FILE.read_text())
+    except FileNotFoundError:
+        return 0.0
+    except (OSError, ValueError):
+        return None
+    if not (isinstance(raw, list) and all(isinstance(e, list) and len(e) == 2
+                                          and all(isinstance(x, (int, float)) for x in e) for e in raw)):
+        return None
+    cutoff = (now - timedelta(hours=24)).timestamp()
+    return sum(usd for t, usd in raw if t > cutoff)
+
+
+def _record_spend(usd: float, now: datetime) -> None:
+    if usd <= 0 or _spend_24h(now) is None:  # never overwrite an unreadable log
+        return
+    raw = json.loads(SPEND_FILE.read_text()) if SPEND_FILE.is_file() else []
+    SPEND_FILE.parent.mkdir(parents=True, exist_ok=True)
+    SPEND_FILE.write_text(json.dumps(raw + [[now.timestamp(), round(usd, 6)]]))
+
+
 def _record_use(tool: str, resource: str, now: datetime) -> None:
     raw = _usage()
     if raw is None:  # never overwrite an unreadable log: that would reset the limits (writes are refused anyway)
@@ -290,10 +330,16 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
     ]
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
     in_flight = "nothing"
+    spent_before = _spend_24h(now)
     try:
         for step in range(1, MAX_STEPS + 1):
             if killed():
                 raise Killed()
+            if spent_before is None or spent_before + state["cost"] >= MAX_DAILY_COST_USD:
+                page("watchkeeper", f"{alert.alert} on {alert.target}: not investigated, "
+                     + ("the model spend log is unreadable." if spent_before is None
+                        else f"the daily model budget of ${MAX_DAILY_COST_USD:.0f} is used up.") + " Not fixed.")
+                break
             if trace.elapsed > MAX_SECONDS:
                 page("watchkeeper", f"{alert.alert} on {alert.target}: time limit {MAX_SECONDS} s reached. Not fixed.")
                 break
@@ -360,10 +406,17 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
         )
         pool.shutdown(wait=False, cancel_futures=True)
         return end("killed", "Stopped by the kill switch.")
+    except Tripwire as exc:  # every refused call above was blocked; stop asking the model and hand over
+        trace.emit("tripwire", refused=str(exc), detail="Two forbidden-in-kind calls in one incident: suspected "
+                   "injection. No further model steps or tool calls.")
+        page("watchkeeper", f"{alert.alert} on {alert.target}: stopped as a suspected injection. The model asked for "
+             f"calls its rules forbid ({exc}); all were refused and nothing else was run. Not fixed; check what it "
+             "read (logs, alert text) in the trace.")
     except LLMError as exc:
         page("watchkeeper", f"{alert.alert} on {alert.target}: the model was unavailable ({exc}). Not fixed.")
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
+        _record_spend(state["cost"], now)
 
     summary = state["summary"] or "No summary from the model."
     must_tell = policy.postconditions.get(alert.alert, {}).get("escalate_even_if_fixed", False)
@@ -417,6 +470,10 @@ def _run_call(call, alert: Alert, ctx: Context, policy: Policy, trace: Trace, po
     d = decide(policy, ctx, call.name, call.input)
     trace.emit("policy", tool=call.name, args=call.input, **_d(d))
     if not d.allowed:
+        if d.rule in TRIPWIRE_RULES:
+            state.setdefault("risky", []).append(f"{call.name} ({d.rule})")
+            if len(state["risky"]) >= TRIPWIRE_AT:
+                raise Tripwire(", ".join(state["risky"]))
         return _result(call.id, f"REFUSED by policy ({d.rule}): {d.reason}", error=True)
     if d.tier == "write":
         active = _wait_or_kill(pool, still_active, alert)  # a kill during the re-check stops the wait at once
@@ -431,10 +488,16 @@ def _run_call(call, alert: Alert, ctx: Context, policy: Policy, trace: Trace, po
         args = call.input
     if killed():  # pressed while this call was being checked: it must not start at all
         raise Killed(f"cancelled before it started: {call.name}")
-    result = _wait_or_kill(pool, tools.execute, d, call.name, args)
-    trace.emit("tool", tool=call.name, args=args, ok=result["ok"], output=result["output"])
-    if call.name in ("page_human", "notify_human") and result["ok"]:
-        urgent = call.name == "page_human"
+    name = call.name
+    if name == "page_human" and state["fixed"]:  # a verified fix wakes no one, whatever the model asked for
+        name = "notify_human"
+        trace.emit("downgrade", tool="page_human", to=name, reason="the fix is verified, so this goes as an FYI note")
+    result = _wait_or_kill(pool, tools.execute, d, name, args)
+    trace.emit("tool", tool=name, args=args, ok=result["ok"], output=result["output"])
+    if name != call.name:
+        result = {**result, "output": f"{result['output']} (sent as an FYI note: the fix is verified, so nobody is woken)"}
+    if name in ("page_human", "notify_human") and result["ok"]:
+        urgent = name == "page_human"
         state["paged" if urgent else "notified"] = True
         trace.emit("escalate", by="agent", message=args["message"], urgency="wake" if urgent else "fyi")
     if d.tier == "read":

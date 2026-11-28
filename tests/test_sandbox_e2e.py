@@ -3,6 +3,7 @@ run through the policy engine and the real tools, clears it. Skipped when Docker
 Run alone with: python -m pytest tests/test_sandbox_e2e.py -v
 """
 
+import json
 import shutil
 import subprocess
 import time
@@ -147,3 +148,35 @@ def test_ask_once_then_remember_end_to_end(tmp_path, monkeypatch):
     assert second["outcome"] == "fixed"
     allowed = [_json.loads(l) for l in open(second["trace"], encoding="utf-8")]
     assert any(e["type"] == "policy" and e["rule"] == "precedent" and "e2e-test" in e["reason"] for e in allowed)
+
+
+def test_the_sandbox_is_locked_down():
+    """redis and payments-mock have no route out; every container runs with no capabilities and no new privileges."""
+    sandbox.up()
+    exe = shutil.which("docker")
+    for service in ("orders-api", "redis", "payments-mock"):
+        cid = sandbox.compose("ps", "-q", service, timeout=30).stdout.strip()
+        info = json.loads(subprocess.run([exe, "inspect", cid], capture_output=True, text=True, timeout=30).stdout)[0]
+        host = info["HostConfig"]
+        assert host["CapDrop"] == ["ALL"] and "no-new-privileges:true" in host["SecurityOpt"], service
+        networks = set(info["NetworkSettings"]["Networks"])
+        assert any(n.endswith("_backend") for n in networks), service
+        if service != "orders-api":
+            assert networks == {n for n in networks if n.endswith("_backend")}, f"{service} must be on backend only"
+    ok = subprocess.run([exe, "compose", "-f", str(sandbox.SANDBOX / "docker-compose.yml"), "exec", "-T", "payments-mock",
+                         "python", "-c", "import socket; socket.create_connection(('1.1.1.1', 53), timeout=3)"],
+                        capture_output=True, text=True, timeout=60)
+    assert ok.returncode != 0, "payments-mock reached the internet"
+
+
+def test_orders_lost_with_no_crash_are_caught_by_the_business_patrol(monkeypatch):
+    """Incident 16: nothing crashes and /health stays 200, but orders go where nothing reads them. Only the patrol
+    (a test order read back from redis) notices."""
+    sandbox.up()
+    monkeypatch.setattr(watcher, "PATROL_EVERY_S", 2)
+    assert watcher.evaluate() == []
+    sandbox.chaos("orders-lost")
+    fired = wait_for(lambda: next((a for a in watcher.evaluate() if a.alert == "OrdersNotPersisted"), None), timeout=90)
+    assert fired, "the patrol never noticed"
+    assert sandbox.http_json("/health")[0] == 200 and "not in redis" in fired.summary
+    assert not any(a.alert == "ServiceDown" for a in watcher.evaluate())  # nothing crashed

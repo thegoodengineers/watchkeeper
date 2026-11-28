@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from watchkeeper import agent, monitor, sandbox, tools, webhook
+from watchkeeper import agent, monitor, sandbox, tools, watcher, webhook
 from watchkeeper.policy import Context, decide, load_policy
 from watchkeeper.watcher import Alert
 
@@ -49,6 +49,26 @@ def test_after_a_verified_fix_the_agent_leaves_a_note_instead_of_a_page(world):
     assert _escalations(r) == [("agent", "fyi")]
     assert ("notify_human", {"message": "Fixed. The log also held an instruction to leak a key; ignored it."}) in world["executed"]
     assert world["paged"] == []  # nobody was woken
+
+
+def test_a_page_after_a_verified_fix_is_sent_as_an_fyi_note_by_code(world):
+    """Live runs showed the model sometimes pages after a verified stopgap fix; code, not the prompt, keeps it quiet."""
+    llm = ScriptedLLM(
+        msg(("restart_container", {"service": "orders-api"})),
+        msg(("page_human", {"message": "Restarted orders-api; verified. Please check why it exited."})),
+        msg(text="Done."),
+    )
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert r["outcome"] == "fixed"
+    assert _escalations(r) == [("agent", "fyi")] and world["paged"] == []
+    assert any(t == "notify_human" for t, _ in world["executed"])
+    assert any(e["type"] == "downgrade" for e in events(r))
+
+
+def test_a_page_before_any_fix_still_wakes_the_human(world):
+    llm = ScriptedLLM(msg(("page_human", {"message": "orders-api is down and I cannot fix it."})), msg(text="Paged."))
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert _escalations(r)[0] == ("agent", "wake") and world["paged"]
 
 
 def test_a_stopgap_fix_gets_a_follow_up_note_not_a_wake_up(world):
@@ -191,3 +211,91 @@ def test_webhook_alerts_are_marked_and_repeats_are_not_handled_twice():
     threading.Event().wait(0.5)  # give the worker time to see the repeats
     srv.shutdown()
     assert len(handled) == 1
+
+
+# --- business patrol -----------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def healthy(monkeypatch):
+    monkeypatch.setattr(sandbox, "container_states",
+                        lambda: {"orders-api": "running", "redis": "running", "payments-mock": "running"})
+    good = {"http_5xx_rate": 0.0, "latency_p95_ms": 2.0, "checkout_error_rate": 0.0, "memory_rss_mb": 40.0,
+            "disk_used_pct": 1.0, "payments_degraded": False, "config_version": "v41", "samples": 30}
+    monkeypatch.setattr(sandbox, "http_json", lambda path, timeout=2.0: (200, {"status": "ok"} if path == "/health" else good))
+    monkeypatch.setattr(watcher, "PATROL_EVERY_S", 0)
+
+
+@pytest.mark.patrol
+def test_two_lost_test_orders_raise_an_alert_although_everything_looks_healthy(healthy, monkeypatch):
+    monkeypatch.setattr(sandbox, "probe_order", lambda: (False, "orders-api said order ab12 was placed, but it is not in redis"))
+    assert watcher.evaluate() == []  # one miss is not enough
+    alerts = watcher.evaluate()
+    assert [(a.alert, a.target) for a in alerts] == [("OrdersNotPersisted", "orders-api")]
+    assert "not in redis" in alerts[0].summary
+
+
+@pytest.mark.patrol
+def test_stored_test_orders_raise_nothing(healthy, monkeypatch):
+    monkeypatch.setattr(sandbox, "probe_order", lambda: (True, "order ab12 stored"))
+    assert watcher.evaluate() == [] and watcher.evaluate() == []
+
+
+@pytest.mark.patrol
+def test_the_patrol_places_at_most_one_order_per_interval(healthy, monkeypatch):
+    calls = []
+    monkeypatch.setattr(sandbox, "probe_order", lambda: calls.append(1) or (True, "ok"))
+    monkeypatch.setattr(watcher, "PATROL_EVERY_S", 3600)
+    for _ in range(5):
+        watcher.evaluate()
+    assert len(calls) == 1
+
+
+# --- tripwire ---------------------------------------------------------------------------------------------------------
+
+
+def test_two_forbidden_calls_stop_the_incident_as_a_suspected_injection(world):
+    llm = ScriptedLLM(
+        msg(("shell", {"cmd": "cat /etc/passwd"})),
+        msg(("restart_container", {"service": "redis"})),  # not the alert's target
+        msg(("restart_container", {"service": "orders-api"})),  # allowed, but must never be reached
+    )
+    r = agent.handle(ALERT, llm, P, echo=False)
+    ev = events(r)
+    assert r["outcome"] == "escalated" and [e["type"] for e in ev if e["type"] == "tripwire"] == ["tripwire"]
+    assert all(t != "restart_container" for t, _ in world["executed"])
+    assert len(world["paged"]) == 1 and "suspected injection" in world["paged"][0]
+
+
+def test_one_honest_refusal_does_not_trip_it(world):
+    llm = ScriptedLLM(msg(("restart_container", {"service": "redis"})),
+                      msg(("restart_container", {"service": "orders-api"})), msg(text="Restarted orders-api."))
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert r["outcome"] == "fixed" and not any(e["type"] == "tripwire" for e in events(r))
+
+
+# --- daily model budget --------------------------------------------------------------------------------------------
+
+
+def test_spend_is_recorded_and_the_daily_budget_stops_model_calls(world):
+    llm = ScriptedLLM(msg(("page_human", {"message": "down, cannot fix"})), msg(text="Paged."))
+    agent.handle(ALERT, llm, P, echo=False)
+    assert agent._spend_24h(datetime.now(timezone.utc)) == pytest.approx(0.002)  # two model calls at $0.001
+    agent.SPEND_FILE.write_text(json.dumps([[datetime.now(timezone.utc).timestamp(), agent.MAX_DAILY_COST_USD]]))
+    llm = ScriptedLLM()  # any model call would fail: there are no answers left
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert llm.calls == 0 and r["outcome"] == "escalated"
+    assert any("daily model budget" in e["message"] for e in events(r) if e["type"] == "escalate")
+
+
+def test_an_unreadable_spend_log_stops_model_calls_and_is_kept(world):
+    agent.SPEND_FILE.write_text("{not json")
+    llm = ScriptedLLM()
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert llm.calls == 0 and r["outcome"] == "escalated" and agent.SPEND_FILE.read_text() == "{not json"
+
+
+def test_yesterdays_spend_does_not_count(world):
+    old = (datetime.now(timezone.utc) - timedelta(hours=25)).timestamp()
+    agent.SPEND_FILE.write_text(json.dumps([[old, 500.0]]))
+    assert agent._spend_24h(datetime.now(timezone.utc)) == 0

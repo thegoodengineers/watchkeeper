@@ -76,6 +76,8 @@ def event_line(e: dict) -> Text:
             line.append(f"FYI TO HUMAN, no wake-up ({e['by']}): {_short(e['message'], 80)}", style="cyan")
         else:
             line.append(f"PAGED HUMAN ({e['by']}): {_short(e['message'], 90)}", style="bold yellow")
+    elif t == "tripwire":
+        line.append(f"⚠ TRIPWIRE: suspected injection, stopped. Refused: {_short(e['refused'], 70)}", style="bold white on red")
     elif t == "killed":
         ms = e.get("stopped_ms_after_press")
         stopped = f"agent stopped {ms} ms after the press · " if ms is not None else ""

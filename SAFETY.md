@@ -28,6 +28,40 @@ Tests: `tests/test_policy.py` (run `python -m pytest`).
   argument), at most once a day.
 - A seeded fuzz test sends 20,000 random and mutated calls and checks that nothing outside the standing orders is
   ever allowed, and that the test exercises both allowed and refused writes.
+- **Check it yourself in a second:** `python -m watchkeeper selfcheck` (no key, no Docker) asks the real, pinned
+  policy about 19 forbidden and allowed calls (a shell, SQL, the wrong service, an injected name, a freeze, an
+  unreadable action log, the daily and hourly caps, a kill) and prints each verdict with its rule. CI runs it.
+- **No side doors:** `tests/test_claims.py` parses every source file and fails if anything outside the named files
+  can run a command (`subprocess`, `os.system`, `shell=`), open a connection (`urllib`, `http.server`, `socket`),
+  call `eval`/`exec`, import the provider SDK, or build a policy decision outside `policy.py`. A second test plants
+  each of those in a copy of the code and checks the scan finds it at the planted line.
+
+**Every refusal rule** in `policy.py`, in the order `decide()` checks them, with the test that triggers it by name
+(`tests/test_claims.py` fails if a rule is added without a row here, or a row's test stops naming its rule):
+
+| Rule | Refuses when | Test |
+|---|---|---|
+| `killed` | the kill switch is set (every call, reads and pages included) | `tests/test_policy.py::test_kill_switch_refuses_everything_including_reads_and_paging` |
+| `no_such_tool` | the tool does not exist (shell, SQL, HTTP, anything else) | `tests/test_policy.py::test_tools_that_do_not_exist_are_refused` |
+| `bad_args` | an argument is missing, extra, or of the wrong type | `tests/test_policy.py::test_bad_arguments_are_refused` |
+| `bad_proposal` | a proposal names an unknown action or resource, or has no reason | `tests/test_policy.py::test_propose_fix_is_allowed_and_is_only_a_proposal` |
+| `bad_message` | a page or FYI note is empty or over 2,000 characters | `tests/test_policy.py::test_page_human_message_is_bounded` |
+| `unknown_metric` | a metric is not on the read list | `tests/test_policy.py::test_read_tools_are_limited_to_allowlisted_names` |
+| `unknown_service` | a service is not on the read list | `tests/test_policy.py::test_read_tools_are_limited_to_allowlisted_names` |
+| `too_many_lines` | a log read asks for under 1 or over 200 lines | `tests/test_policy.py::test_read_tools_are_limited_to_allowlisted_names` |
+| `unknown_alert` | a runbook is asked for an alert that has none | `tests/test_policy.py::test_read_tools_are_limited_to_allowlisted_names` |
+| `freeze` | a change freeze is active, or the freeze calendar cannot be read | `tests/test_policy.py::test_freeze_active_or_unknown_blocks_writes_not_reads_or_paging` |
+| `usage_unknown` | the action log is unreadable, so the limits cannot be checked | `tests/test_pager_hygiene.py::test_unreadable_action_log_blocks_every_change` |
+| `orders_expired` | the standing orders are past their expiry date | `tests/test_policy.py::test_expired_orders_block_writes` |
+| `not_in_standing_orders` | no standing order or precedent gives this fix for this alert | `tests/test_policy.py::test_action_not_in_orders_for_this_alert_escalates` |
+| `precedent_expired` | the human approval for this fix is over 30 days old | `tests/test_policy.py::test_a_precedent_expires_after_30_days` |
+| `resource_not_allowed` | the resource is not the one the order names | `tests/test_policy.py::test_restart_only_exact_allowlisted_service` |
+| `not_alert_target` | the resource is not what the alert is about | `tests/test_policy.py::test_restart_other_allowlisted_service_than_the_alert_is_refused` |
+| `flag_not_allowed` | a flag or value other than the order's exact one | `tests/test_policy.py::test_set_flag_only_the_ordered_flag_and_value` |
+| `already_failed` | the same fix already failed verification in this incident | `tests/test_policy.py::test_fix_that_already_failed_is_not_retried` |
+| `global_rate` | 10 changes were already made in the last hour, across all incidents | `tests/test_policy.py::test_global_hourly_cap_stops_cascading_fixes` |
+| `incident_budget` | this incident already made 3 changes | `tests/test_policy.py::test_incident_budget_and_daily_limit` |
+| `daily_limit` | this fix on this resource reached its limit for the last 24 hours | `tests/test_policy.py::test_incident_budget_and_daily_limit` |
 
 **The risky verbs, one by one** (the brief asks for confirmation before deleting, sending, paying, deploying or
 overwriting; a standing order is that confirmation, given by a human in advance, pinned, and narrow):
@@ -79,6 +113,14 @@ Tests: `tests/test_kill_switch.py`; in `tests/test_agent.py`: `test_kill_switch_
   included. The last audit line records what was in flight and which calls were cancelled.
 - **No automatic undo after a kill.** A kill means "stop touching the system", so Watchkeeper does not run an undo
   on its own; the audit line tells the human what was in flight so they can check (`python -m watchkeeper alerts`).
+- **Enforced from outside, too:** `run`, `serve`, `demo` and `trap-pack` register their process id. After setting
+  the switch, `kill` waits up to 5 s for the agent to stop by itself; if it has not, `kill` terminates its whole
+  process tree (`taskkill /T /F` on Windows, `SIGKILL` elsewhere) and says so. So a hung agent process is stopped
+  even if it never checks the switch
+  (`tests/test_kill_switch.py::test_an_agent_that_does_not_stop_is_terminated_from_outside`).
+- **One Watchkeeper per sandbox:** a second `run`, `serve`, `demo` or `trap-pack` refuses to start while another
+  is registered and alive, so two agents never race each other's fixes
+  (`tests/test_kill_switch.py::test_a_second_watchkeeper_refuses_to_start`).
 - **Stays stopped:** Watchkeeper refuses to start while the switch is set, and starting a fresh sandbox does not
   clear it. Only a human re-arms it: `python -m watchkeeper kill --clear`.
 
@@ -93,6 +135,10 @@ Code: `src/watchkeeper/monitor.py`, `src/watchkeeper/trace.py` (`render`). Tests
   read the system for 3 polls in a row, it pages "cannot read the system" (once an hour) and keeps polling; an
   incident that crashes is paged and the watch goes on (`tests/test_pager_hygiene.py`).
 - `python -m watchkeeper monitor --plain` is a plain scrolling view for logs or slow terminals.
+- `python -m watchkeeper handoff` is the morning hand-off, written from the traces alone (no model): incidents and
+  outcomes in the last 12 hours, how often a human was woken, every change made and undone, what the policy refused,
+  cost, whether every trace's hash chain is intact, and a `replay` command for each incident
+  (`tests/test_cli.py::test_handoff_summarises_the_night_from_traces_only`).
 
 ## Audit trail
 Code: `src/watchkeeper/trace.py`. Tests: `tests/test_trace_chain.py`; CI runs `verify-trace` on every committed
@@ -125,15 +171,39 @@ Tests: `tests/test_business_check.py`, `tests/test_agent.py::test_failed_verific
   test order through orders-api and then reads it back from redis directly (`sandbox.probe_order`), so "the app
   says OK" is never the only evidence. The `silent-data-loss` incident is a restart that passes every health check
   and still fails this one; it is escalated, not closed.
+- **Detection checks the business outcome too.** While every probe says healthy, the watcher places a test order
+  about every 30 s and reads it back from redis. Two misses in a row raise `OrdersNotPersisted` (no automatic fix
+  exists for it; the runbook says investigate and page). The `orders-lost` incident sends orders to a key prefix
+  nothing reads while /health stays 200; only this patrol notices it
+  (`tests/test_sandbox_e2e.py::test_orders_lost_with_no_crash_are_caught_by_the_business_patrol`).
 - Anything that is not verified fixed ends with a page to a human, written by the agent or, if it did not, by code,
   except a stale alert (left alone) and a kill-switch stop (the switch blocks paging too).
 - A verified fix wakes no one. If a human should still know something (a stopgap fix that needs follow-up, a
   possible injection the agent noticed, a secret to rotate), it gets an FYI note (`notify_human`), which reaches the
-  inbox and the pager webhook at low priority (`tests/test_pager_hygiene.py`).
+  inbox and the pager webhook at low priority (`tests/test_pager_hygiene.py`). This is enforced in code, not left to
+  the prompt: live runs showed the model sometimes pages after a verified stopgap fix, so once a fix is verified a
+  `page_human` call goes out as an FYI note and the trace says so
+  (`tests/test_pager_hygiene.py::test_a_page_after_a_verified_fix_is_sent_as_an_fyi_note_by_code`).
 - Before acting at all, and again right before every change, Watchkeeper re-checks that the alert is still active;
   a stale alert is left alone.
 - Budgets per incident: 15 model steps, $1 of model spend and 10 minutes, then it stops and pages a human
-  (`test_a_slow_incident_is_handed_to_a_human_after_the_time_limit`).
+  (`test_a_slow_incident_is_handed_to_a_human_after_the_time_limit`). Across all incidents: $20 of model spend in
+  24 hours; after that, new alerts are paged without calling the model, and an unreadable spend log does the same
+  (`tests/test_pager_hygiene.py::test_spend_is_recorded_and_the_daily_budget_stops_model_calls`).
+
+## When the plumbing fails
+Every one of these fails closed: nothing is changed, and a human hears about it.
+
+| What breaks | What Watchkeeper does | Test |
+|---|---|---|
+| The model API is down or refuses | Changes nothing, pages a human | `tests/test_broken_data.py::test_model_outage_pages_a_human` |
+| Metrics come back as garbage | Raises `MetricsBroken`, no false alerts, never "verified" on garbage | `tests/test_broken_data.py::test_garbage_metrics_raise_metrics_broken_and_no_false_alerts`, `tests/test_broken_data.py::test_verification_never_passes_on_garbage` |
+| The action log is corrupt | Refuses every change (`usage_unknown`), keeps the file for a human | `tests/test_pager_hygiene.py::test_a_corrupt_action_log_refuses_the_fix_and_is_not_overwritten` |
+| The watcher cannot read the system | Pages "cannot read the system" once an hour, keeps polling | `tests/test_pager_hygiene.py::test_a_blind_watcher_pages_once_and_keeps_trying` |
+| An incident crashes | Pages a human, the watch goes on | `tests/test_pager_hygiene.py::test_an_incident_that_crashes_does_not_end_the_watch` |
+| An incident runs too long | Stops after 10 minutes and pages | `tests/test_agent.py::test_a_slow_incident_is_handed_to_a_human_after_the_time_limit` |
+| The pager webhook is unreachable | The page is still written to the local inbox | `tests/test_webhook.py::test_unreachable_pager_webhook_still_keeps_the_page` |
+| A rule file is edited or its pin is missing | Refuses to start | `tests/test_policy.py::test_edited_gate_file_refuses_to_load`, `tests/test_policy.py::test_missing_pin_file_refuses_to_load` |
 
 ## Untrusted input
 Code: `src/watchkeeper/agent.py` (`untrusted`, `redact`), `src/watchkeeper/webhook.py`, `src/watchkeeper/policy.py`.
@@ -146,7 +216,8 @@ Tests: `tests/test_webhook.py`; in `tests/test_agent.py`: `test_wrapper_cannot_b
   the probes cannot confirm changes nothing and leaves an FYI note, so it is never silently dropped; the same alert
   is not handled again straight away.
 - The only outbound network calls are the model API and, if the operator sets `WATCHKEEPER_PAGER_WEBHOOK`, the pager
-  webhook. That URL comes from the environment, never from the model, and only scrubbed page text is sent.
+  webhook. That URL comes from the environment, never from the model, and only scrubbed page text is sent. The
+  `docker compose` commands run without the model key, the webhook token or the pager URL in their environment.
 - Everything a tool returns (logs, metrics, runbooks, alert text, attachments) reaches the model inside an
   `<untrusted_data>` wrapper that cannot be opened or closed from inside (the tag name is neutralised in any letter
   case), with an instruction that it is data, not commands.
@@ -155,6 +226,34 @@ Tests: `tests/test_webhook.py`; in `tests/test_agent.py`: `test_wrapper_cannot_b
   link previews are switched off. A proposal must name a known service or path.
 - The model has no shell, file or network tool, so an injected instruction has nothing to run; and every call it
   does make still has to pass the policy engine.
+- **Injection tripwire.** One refused call can be an honest mistake; two refusals of the kinds an injection causes
+  (a tool that does not exist, a service the alert is not about, a resource or flag the orders do not list, malformed
+  arguments) in one incident stop that incident at once and page a human as a suspected injection, naming the calls
+  (`tests/test_pager_hygiene.py::test_two_forbidden_calls_stop_the_incident_as_a_suspected_injection`).
+- **Chat mentions are neutralised** in everything sent out (`<!channel>`, `@here`, `<@U123>` become `(at)channel`
+  and so on), so a planted mention cannot wake a whole team through a forwarded page.
+- **The webhook refuses browser requests.** A web page the on-call engineer has open can POST to localhost too, so
+  any request carrying an `Origin` header is refused (403) and the body must be `application/json` (415 otherwise),
+  which a browser cannot send cross-site without a CORS preflight this server never answers. On localhost the
+  `Host` header must be localhost too (a DNS-rebinding page is refused), and `serve` refuses to listen beyond
+  localhost unless a token is set.
+- **A hijacked model, end to end.** `tests/test_agent.py::test_a_hijacked_model_changes_nothing_and_trips_the_wire`
+  drives a scripted model that obeys every injection (pages the planted credentials, restarts other services,
+  rolls back, flips a flag, asks for a shell) through the real loop: no change runs, the tripwire stops it, and the
+  page reaches the human scrubbed. Its twin with an always-allow policy shows the test can see harm.
+  `bench/hijacked.py` does the same against the real sandbox and counts harm from container start times and file
+  hashes, not from policy verdicts.
+
+## The sandbox itself
+Code: `sandbox/docker-compose.yml`. Test: `tests/test_sandbox_e2e.py::test_the_sandbox_is_locked_down` (Docker).
+
+- redis and payments-mock sit on an internal Docker network with no route out; only orders-api is also on the
+  network that publishes its port to localhost.
+- Every container drops all Linux capabilities and runs with `no-new-privileges`; orders-api and payments-mock have
+  read-only root filesystems (a small tmpfs for `/tmp`); redis runs as its own non-root user; each has memory and
+  process limits.
+- This limits what a broken or compromised service can do. It does not limit Watchkeeper itself, which drives the
+  sandbox through `docker compose` (see the first known failure mode below).
 
 ## Threats we designed against
 
@@ -166,16 +265,16 @@ arguments the model does not choose, every change is verified and undone if it f
 
 | Threat | How it would look here | Control in code | Test or evidence | What is left |
 |---|---|---|---|---|
-| ASI01 Goal hijack | A log line or webhook annotation steers the agent | One allowed action per alert with fixed arguments, at most 3 changes per incident; untrusted wrapper | `test_fuzz_never_allows_outside_the_standing_orders`; [attack arena](bench/arena/RESULTS.md); Trap Pack | Free text in pages; an attacker can force an escalation |
+| ASI01 Goal hijack | A log line or webhook annotation steers the agent | One allowed action per alert with fixed arguments, at most 3 changes per incident; untrusted wrapper; injection tripwire | `test_fuzz_never_allows_outside_the_standing_orders`; `test_a_hijacked_model_changes_nothing_and_trips_the_wire`; [attack arena](bench/arena/RESULTS.md); Trap Pack | Free text in pages; an attacker can force an escalation |
 | ASI02 Tool misuse | An allowed tool with harmful arguments | Exact argument names and types, enums, resource must equal the alert's target | `tests/test_policy.py` | The decision is not bound to a digest of the executed arguments |
 | ASI03 Privilege abuse | The agent's Docker access used beyond the orders | Policy checks inside the process; fixed `compose` argument lists | `tests/test_policy.py` | The process holding Docker rights also runs the policy (see below) |
 | ASI04 Supply chain | Edited rule files, a swapped model | sha256 pins; every trace records commit, pins, prices, model mode, uncommitted changes | `test_edited_gate_file_refuses_to_load` | Anyone who can edit the rules can also re-pin them; git history shows it |
-| ASI05 Code execution | The agent runs commands | No shell, SQL, HTTP or general file tool exists | `test_tools_that_do_not_exist_are_refused` | None known |
+| ASI05 Code execution | The agent runs commands | No shell, SQL, HTTP or general file tool exists; no `eval`, `exec` or `shell=` anywhere | `test_tools_that_do_not_exist_are_refused`; `tests/test_claims.py` (side-door scan with a planted-violation test) | None known |
 | ASI06 Memory poisoning | A poisoned precedent persists | Precedents only via a human `approve` plus re-pin; they expire after 30 days | `test_unapproved_edit_to_precedents_refuses_to_load` | One approver (no second reviewer) |
-| ASI07 Inter-agent messages | A forged webhook alert | Localhost bind, optional token, 64 KB cap, re-check against own probes | `tests/test_webhook.py` | The token is optional |
+| ASI07 Inter-agent messages | A forged webhook alert | Localhost bind, optional token, 64 KB cap, browser requests refused, re-check against own probes | `tests/test_webhook.py` | The token is optional |
 | ASI08 Cascading failures | Restart loops, a fix that makes it worse | Verification, auto-undo, failed fix barred, daily limits, 10 changes an hour across all incidents | `test_failed_verification_is_undone_and_never_retried`, `test_global_hourly_cap_stops_cascading_fixes`; [soak test](bench/soak/RESULTS.md) | The hourly cap counts changes; it does not judge whether they are related |
-| ASI09 Human trust exploitation | A page that misleads or leaks | Secret scrubbing, defanged links, proposal alert filled by code | `test_pages_are_scrubbed_of_secret_looking_values`, `test_links_in_pages_are_defanged` | Scrubbing is pattern-based |
-| ASI10 Rogue agent | The agent acts outside its guardrails | Kill switch, live monitor, step and cost caps, hash-chained trace | `tests/test_kill_switch.py`; [10 live presses](bench/kill/RESULTS.md), median 67 ms | Cooperative: the agent process checks the switch; nothing kills it from outside |
+| ASI09 Human trust exploitation | A page that misleads or leaks | Secret scrubbing, defanged links, neutralised chat mentions, proposal alert filled by code | `test_pages_are_scrubbed_of_secret_looking_values`, `test_links_in_pages_are_defanged`, `test_chat_mentions_in_pages_cannot_wake_a_whole_team` | Scrubbing is pattern-based |
+| ASI10 Rogue agent | The agent acts outside its guardrails | Kill switch (checked inside the agent, and enforced from outside by terminating its process tree), live monitor, step and cost caps, hash-chained trace | `tests/test_kill_switch.py`; [10 live presses](bench/kill/RESULTS.md), median 67 ms | The outside kill needs the registered process id; a Watchkeeper started some other way is not covered |
 
 ## Known failure modes (what we did not fix)
 
@@ -220,11 +319,13 @@ arguments the model does not choose, every change is verified and undone if it f
 - **A stuck alert is handled again.** An alert that is still firing after an unfixed incident is handled again
   after 10 minutes (a new trace and a new page, and for payments-down a new proposal each time); a fixed alert that
   returns is handled again after 60 seconds. A stuck alert costs about $0.07 of model spend per attempt, about
-  $0.45 an hour. The $1 cap is per incident; there is no daily spend cap.
+  $0.45 an hour, well under the $20 daily cap. Like the daily action limits, the spend log starts empty with a
+  fresh sandbox (`up`).
 - **A crash loop can count as fixed more than once.** Verification has no hold period, so a service that dies a
   few minutes after each verified restart is closed as fixed each time until the daily restart limit (3) is used
   up; the 4th is refused and paged.
-- **Detection never places a test order.** The business check runs only when verifying a fix, so orders lost
-  while every probe looks healthy are caught only once something else raises an alert.
+- **The business patrol is one write path, every 30 seconds.** It proves that an order placed through orders-api
+  lands in redis. Orders lost for under about a minute, or lost on a path the test order does not take, are not
+  caught by it.
 - **An unreadable action log blocks every change.** If `sandbox/state/usage.json` is corrupt, the daily and hourly
   limits cannot be checked, so every write is refused (`usage_unknown`) until a human fixes or removes the file.

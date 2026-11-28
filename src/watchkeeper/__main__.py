@@ -17,6 +17,10 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("pin-policy", help="re-pin policy/*.toml after a human edits them, then commit both")
     sub.add_parser("check-policy", help="verify the policy files match their pins and load cleanly")
+    sub.add_parser("doctor", help="preflight: check Python, Docker, the port, the policy pins and the kill switch")
+    sub.add_parser("selfcheck", help="prove the guardrails: forbidden calls against the real policy (no key, no Docker)")
+    ho = sub.add_parser("handoff", help="morning hand-off: what happened overnight, from the traces (no key, no Docker)")
+    ho.add_argument("--hours", type=float, default=12)
     sub.add_parser("up", help="start the local sandbox (Docker) with a clean state")
     sub.add_parser("down", help="stop the sandbox")
     sub.add_parser("alerts", help="print the alerts the watcher sees right now")
@@ -61,6 +65,19 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"policy ok: {len(p.orders)} standing orders, expires {p.expires.isoformat()}")
         return 0
+    if args.command == "doctor":
+        from watchkeeper import doctor
+
+        return doctor.run()
+    if args.command == "selfcheck":
+        from watchkeeper import selfcheck
+
+        return selfcheck.run()
+    if args.command == "handoff":
+        from watchkeeper import handoff
+
+        print(handoff.summary(args.hours))
+        return 0
     if args.command in ("proposals", "approve"):
         return _proposals(args)
     if args.command == "replay":
@@ -86,9 +103,12 @@ def main(argv: list[str] | None = None) -> int:
 
         return monitor.run()
 
-    from watchkeeper import agent, sandbox, watcher  # Docker is only needed from here on
+    from watchkeeper import agent, sandbox, watcher, webhook  # Docker is only needed from here on
 
+    agent_command = args.command in ("run", "serve", "demo", "trap-pack")
     try:
+        if agent_command:  # so `kill` can stop this process from outside, and a second agent cannot start
+            sandbox.register_agent()
         if args.command == "up":
             sandbox.up()
             print("sandbox up: orders-api healthy on http://127.0.0.1:18080")
@@ -105,14 +125,15 @@ def main(argv: list[str] | None = None) -> int:
                 print("kill switch cleared")
             elif sandbox.press_kill() is None:
                 print(f"KILL SWITCH already set (since {sandbox.KILL_FILE.read_text().strip()}). Watchkeeper is stopped.")
+                print(sandbox.stop_agent())
             else:
-                print("KILL SWITCH SET: Watchkeeper stops now; pending tool calls are cancelled.")
+                print("KILL SWITCH SET: Watchkeeper stops now; pending tool calls are cancelled.", flush=True)
+                print(sandbox.stop_agent())  # enforced from outside if the agent does not stop by itself
         elif args.command == "run":
             from watchkeeper.llm import LLM
 
             agent.watch(lambda: LLM(replay_from=args.replay), once=args.once)
         elif args.command == "serve":
-            from watchkeeper import webhook
             from watchkeeper.llm import LLM
 
             if agent.killed():
@@ -134,11 +155,14 @@ def main(argv: list[str] | None = None) -> int:
             variants = (args.variant,) if args.variant else ("fixable", "escalation")
             rows = trappack.run(args.dir, args.only, args.out, variants)
             print(f"{len(rows)} runs; results in {args.out / 'RESULTS.md'}")
-    except sandbox.SandboxError as exc:
+    except (sandbox.SandboxError, webhook.Refused) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("\nstopped watching")
+    finally:
+        if agent_command:
+            sandbox.unregister_agent()
     return 0
 
 

@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -20,6 +23,9 @@ jobs:
 
       - name: Policy files match their pins
         run: python -m watchkeeper check-policy
+
+      - name: Guardrails do what SAFETY.md promises (forbidden calls against the pinned policy)
+        run: python -m watchkeeper selfcheck
 
       - name: Audit traces are intact (hash chain)
         run: python -m watchkeeper verify-trace
@@ -47,3 +53,6 @@ jobs:
         run: |
           python -m watchkeeper demo bad-deploy | tee demo.log
           grep -q "Outcome: FIXED" demo.log
+
+      - name: Keyless replays match their live runs step by step (model calls, policy decisions, tools, checks, outcome)
+        run: python bench/replay_all.py --only bad-deploy silent-data-loss freeze --out /tmp/replay

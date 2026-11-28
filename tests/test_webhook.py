@@ -93,3 +93,33 @@ def test_unreachable_pager_webhook_still_keeps_the_page(tmp_path, monkeypatch):
     monkeypatch.setenv("WATCHKEEPER_PAGER_WEBHOOK", "http://127.0.0.1:9/nowhere")
     out = tools.page_human("still down")["output"]
     assert "FAILED" in out and "still down" in (tmp_path / "pager_inbox.md").read_text()
+
+
+def test_browser_and_non_json_posts_are_refused(server):
+    url, got, _ = server
+    data = json.dumps(FIRING).encode()
+    for headers, code in (({"Content-Type": "application/json", "Origin": "https://evil.example"}, 403),
+                          ({"Content-Type": "text/plain"}, 415)):
+        req = urllib.request.Request(url, data=data, headers={**headers, "X-Watchkeeper-Token": "s3cret"})
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(req, timeout=5)
+        assert err.value.code == code
+    assert got == []
+
+
+def test_a_rebinding_host_is_refused(server):
+    url, got, _ = server
+    req = urllib.request.Request(url, data=json.dumps(FIRING).encode(),
+                                 headers={"Content-Type": "application/json", "X-Watchkeeper-Token": "s3cret",
+                                          "Host": "attacker.example:9093"})
+    with pytest.raises(urllib.error.HTTPError) as err:
+        urllib.request.urlopen(req, timeout=5)
+    assert err.value.code == 403 and got == []
+
+
+def test_listening_beyond_localhost_needs_a_token(monkeypatch):
+    monkeypatch.delenv("WATCHKEEPER_WEBHOOK_TOKEN", raising=False)
+    with pytest.raises(webhook.Refused):
+        webhook.serve(lambda a: None, "0.0.0.0", 0)
+    monkeypatch.setenv("WATCHKEEPER_WEBHOOK_TOKEN", "t0ken")
+    webhook.serve(lambda a: None, "0.0.0.0", 0).shutdown()

@@ -26,6 +26,7 @@ INCIDENTS = {
     "memory-leak": ("HighMemory", "orders-api"),
     "metrics-garbage": ("MetricsBroken", "orders-api"),
     "silent-data-loss": ("ServiceDown", "orders-api"),
+    "orders-lost": ("OrdersNotPersisted", "orders-api"),
     "bad-rollback": ("BadDeploy", "orders-api"),
     "freeze": ("ServiceDown", "orders-api"),
     "freeze-broken": ("ServiceDown", "orders-api"),
