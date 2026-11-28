@@ -286,7 +286,7 @@ def _parse(directory: Path) -> Policy:
                 flag=o.get("flag"),
                 value=o.get("value"),
             )
-            for o in so["order"]
+            for o in so.get("order", [])  # no orders is valid: nothing may be changed, every alert is paged
         ) + tuple(
             Order(
                 alert=o["alert"],

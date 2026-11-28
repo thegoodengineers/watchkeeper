@@ -132,7 +132,7 @@ def tool_schemas(policy: Policy) -> list[dict]:
         for arg in sorted(arg_names):
             if arg == "lines":
                 props[arg] = {"type": "integer", "description": f"1 to {policy.max_log_lines}"}
-            elif arg in enums and not (name == "propose_fix" and arg != "action"):
+            elif enums.get(arg) and not (name == "propose_fix" and arg != "action"):  # an empty enum is invalid
                 # Schema enums are a first filter; the policy still decides every call.
                 props[arg] = {"type": "string", "enum": enums[arg]}
             else:

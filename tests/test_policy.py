@@ -348,3 +348,22 @@ def test_a_precedent_expires_after_30_days(policy_copy):
     assert decide(p, day_29, "restart_container", args).allowed
     assert decide(p, day_31, "restart_container", args).rule == "precedent_expired"
     assert decide(p, day_31, "restart_container", {"service": "orders-api"}).allowed is False  # not its alert target
+
+
+def test_no_standing_orders_is_valid_and_allows_no_change(policy_copy):
+    import re
+
+    f = policy_copy / "standing_orders.toml"
+    text = re.sub(r"\n\[\[order\]\][\s\S]*?(?=\n\[\[order\]\]|\n\[(?!\[)|\Z)", "\n", f.read_text(encoding="utf-8"))
+    f.write_text(text, encoding="utf-8")
+    pin(policy_copy)
+    p = load_policy(policy_copy)
+    assert p.orders == ()
+    for alert, tool, args in [("ServiceDown", "restart_container", {"service": "orders-api"}),
+                              ("BadDeploy", "rollback_config", {"service": "orders-api"})]:
+        assert decide(p, ctx(alert), tool, args).rule == "not_in_standing_orders"
+    assert decide(p, ctx(), "page_human", {"message": "help"}).allowed
+    from watchkeeper.agent import tool_schemas
+
+    for schema in tool_schemas(p):  # the model API rejects an empty enum, so none may be sent
+        assert all(prop.get("enum", ["x"]) for prop in schema["input_schema"]["properties"].values())
