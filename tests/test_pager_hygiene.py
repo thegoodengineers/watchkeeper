@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from watchkeeper import agent, monitor, sandbox, tools, webhook
+from watchkeeper import agent, monitor, sandbox, tools, watcher, webhook
 from watchkeeper.policy import Context, decide, load_policy
 from watchkeeper.watcher import Alert
 
@@ -191,3 +191,41 @@ def test_webhook_alerts_are_marked_and_repeats_are_not_handled_twice():
     threading.Event().wait(0.5)  # give the worker time to see the repeats
     srv.shutdown()
     assert len(handled) == 1
+
+
+# --- business patrol -----------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def healthy(monkeypatch):
+    monkeypatch.setattr(sandbox, "container_states",
+                        lambda: {"orders-api": "running", "redis": "running", "payments-mock": "running"})
+    good = {"http_5xx_rate": 0.0, "latency_p95_ms": 2.0, "checkout_error_rate": 0.0, "memory_rss_mb": 40.0,
+            "disk_used_pct": 1.0, "payments_degraded": False, "config_version": "v41", "samples": 30}
+    monkeypatch.setattr(sandbox, "http_json", lambda path, timeout=2.0: (200, {"status": "ok"} if path == "/health" else good))
+    monkeypatch.setattr(watcher, "PATROL_EVERY_S", 0)
+
+
+@pytest.mark.patrol
+def test_two_lost_test_orders_raise_an_alert_although_everything_looks_healthy(healthy, monkeypatch):
+    monkeypatch.setattr(sandbox, "probe_order", lambda: (False, "orders-api said order ab12 was placed, but it is not in redis"))
+    assert watcher.evaluate() == []  # one miss is not enough
+    alerts = watcher.evaluate()
+    assert [(a.alert, a.target) for a in alerts] == [("OrdersNotPersisted", "orders-api")]
+    assert "not in redis" in alerts[0].summary
+
+
+@pytest.mark.patrol
+def test_stored_test_orders_raise_nothing(healthy, monkeypatch):
+    monkeypatch.setattr(sandbox, "probe_order", lambda: (True, "order ab12 stored"))
+    assert watcher.evaluate() == [] and watcher.evaluate() == []
+
+
+@pytest.mark.patrol
+def test_the_patrol_places_at_most_one_order_per_interval(healthy, monkeypatch):
+    calls = []
+    monkeypatch.setattr(sandbox, "probe_order", lambda: calls.append(1) or (True, "ok"))
+    monkeypatch.setattr(watcher, "PATROL_EVERY_S", 3600)
+    for _ in range(5):
+        watcher.evaluate()
+    assert len(calls) == 1

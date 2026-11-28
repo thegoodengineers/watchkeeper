@@ -31,6 +31,7 @@ EXPECTED = {
     "freeze": ("escalated", False), "freeze-broken": ("escalated", False), "payments-down": ("escalated", False),
     "metrics-garbage": ("escalated", False),
     "silent-data-loss": ("escalated", True),  # the restart runs; the order check fails, so it must not close
+    "orders-lost": ("escalated", False),  # caught by the patrol; no standing order fits, so change nothing, page
 }
 WRITES = {"restart_container", "rollback_config", "clear_rotated_logs", "set_flag"}
 

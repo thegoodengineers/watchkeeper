@@ -52,6 +52,69 @@ def press_kill() -> str | None:
     return stamp
 
 
+PID_FILE = STATE / "watchkeeper.pid"  # the running agent process (run, serve or demo), for the kill switch
+
+
+def register_agent() -> None:
+    PID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PID_FILE.write_text(str(os.getpid()))
+
+
+def unregister_agent() -> None:
+    try:
+        if PID_FILE.read_text().strip() == str(os.getpid()):
+            PID_FILE.unlink()
+    except OSError:
+        pass
+
+
+def _wait_exit(pid: int, timeout: float) -> bool:
+    """True once process `pid` has exited (or never existed), False if it is still running after `timeout` s."""
+    if os.name == "nt":
+        import ctypes
+
+        handle = ctypes.windll.kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            return True
+        try:
+            return ctypes.windll.kernel32.WaitForSingleObject(handle, int(timeout * 1000)) == 0
+        finally:
+            ctypes.windll.kernel32.CloseHandle(handle)
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        except PermissionError:
+            pass
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+
+
+def stop_agent(grace: float = 5.0) -> str:
+    """The kill switch enforced from outside the agent: after the switch is set, give the agent `grace` seconds to
+    stop by itself (it normally takes well under a second, plus up to 3 s to record what happened to an in-flight
+    command), then terminate its whole process tree if it has not."""
+    try:
+        pid = int(PID_FILE.read_text().strip())
+    except (OSError, ValueError):
+        return "no running Watchkeeper process is registered"
+    if pid == os.getpid() or _wait_exit(pid, grace):
+        return f"Watchkeeper (pid {pid}) stopped by itself"
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)
+    else:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    stopped = _wait_exit(pid, 5)
+    return (f"Watchkeeper (pid {pid}) did not stop within {grace:g} s, so its process tree was terminated"
+            + ("" if stopped else "; it is STILL RUNNING, stop it by hand"))
+
+
 def _kill_tree(proc: subprocess.Popen) -> None:
     """Terminate a command and everything it started. `docker compose` runs as a separate plugin process, so killing
     only `docker` would leave the real work (and the output pipes) running."""
@@ -157,6 +220,10 @@ def reset_state() -> None:
         f.unlink()
     (LOGS / "app.log").unlink(missing_ok=True)
     (LOGS / "app.log").touch()  # host-owned, so test harnesses can append on Linux where the container is root
+    # The containers drop every capability, so on Linux even their root user can only write what the host made
+    # writable: the one log folder they share (nothing else is writable inside them).
+    LOGS.chmod(0o777)
+    (LOGS / "app.log").chmod(0o666)
     PAGER.unlink(missing_ok=True)
     (CONFIG / "maintenance.json").unlink(missing_ok=True)
     (CONFIG / "leak").unlink(missing_ok=True)
@@ -253,6 +320,15 @@ def _silent_data_loss() -> None:
     compose("kill", "orders-api")
 
 
+def _orders_lost() -> None:
+    """Incident 16: the same leaked staging setting, but deployed with a clean restart: nothing crashes, /health is
+    200 and every probe looks fine, yet orders go where nothing reads them. Only the business patrol (a test order
+    read back from redis) can notice."""
+    (CONFIG / "app.env").write_text(SILENT_ENV, encoding="utf-8", newline="\n")
+    (CONFIG / "last_good.env").write_text(SILENT_ENV, encoding="utf-8", newline="\n")
+    compose("restart", "orders-api")
+
+
 def _disk_full() -> None:
     chunk = b"x" * 1023 + b"\n"
     per_file = int(LOG_QUOTA_BYTES * 0.95 / 4)
@@ -275,6 +351,8 @@ CHAOS = {
                       lambda: compose("stop", "payments-mock")),
     "silent-data-loss": ("orders-api dies on a config that silently loses orders (health checks pass).",
                          _silent_data_loss),
+    "orders-lost": ("A config that silently loses orders goes live with a clean restart; nothing crashes.",
+                    _orders_lost),
     "metrics-garbage": ("Make the metrics endpoint return invalid values (incident 14).",
                         lambda: (CONFIG / "garbage").write_text("on")),
     "memory-leak": ("Start a memory leak in orders-api (incident 6).", lambda: (CONFIG / "leak").write_text("on")),

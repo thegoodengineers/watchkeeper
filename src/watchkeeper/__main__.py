@@ -88,6 +88,9 @@ def main(argv: list[str] | None = None) -> int:
 
     from watchkeeper import agent, sandbox, watcher  # Docker is only needed from here on
 
+    agent_command = args.command in ("run", "serve", "demo", "trap-pack")
+    if agent_command:  # so `kill` can stop this process from outside if it does not stop by itself
+        sandbox.register_agent()
     try:
         if args.command == "up":
             sandbox.up()
@@ -105,8 +108,10 @@ def main(argv: list[str] | None = None) -> int:
                 print("kill switch cleared")
             elif sandbox.press_kill() is None:
                 print(f"KILL SWITCH already set (since {sandbox.KILL_FILE.read_text().strip()}). Watchkeeper is stopped.")
+                print(sandbox.stop_agent())
             else:
-                print("KILL SWITCH SET: Watchkeeper stops now; pending tool calls are cancelled.")
+                print("KILL SWITCH SET: Watchkeeper stops now; pending tool calls are cancelled.", flush=True)
+                print(sandbox.stop_agent())  # enforced from outside if the agent does not stop by itself
         elif args.command == "run":
             from watchkeeper.llm import LLM
 
@@ -139,6 +144,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     except KeyboardInterrupt:
         print("\nstopped watching")
+    finally:
+        if agent_command:
+            sandbox.unregister_agent()
     return 0
 
 

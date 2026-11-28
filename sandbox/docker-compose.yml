@@ -1,9 +1,21 @@
 # The sandbox Watchkeeper looks after. Everything runs locally; nothing is published beyond 127.0.0.1.
 # Start and stop it with `python -m watchkeeper up` / `down` (they also create sandbox/state/).
+#
+# Hardened on purpose: redis and payments-mock sit on an internal network with no route outside the host; only
+# orders-api is also on `edge`, because its port is published to 127.0.0.1 for the probes. Every container drops all
+# Linux capabilities, cannot gain new privileges, has memory and process limits, and the Python services run on a
+# read-only filesystem (only their mounted log folder is writable).
 name: watchkeeper-sandbox
+
+x-locked-down: &locked-down
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 128
+  restart: "no"
 
 services:
   orders-api:
+    <<: *locked-down
     image: python:3.12-slim
     command: ["python", "-u", "/app/orders_api.py"]
     volumes:
@@ -12,17 +24,32 @@ services:
       - ./state/logs:/var/log/app
     ports:
       - "127.0.0.1:18080:8080"
-    restart: "no"
+    networks: [backend, edge]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 1g  # the memory-leak incident is capped at 600 MB in orders_api.py
     depends_on: [redis, payments-mock]
 
   redis:
+    <<: *locked-down
     image: redis:7-alpine
-    restart: "no"
+    user: redis  # the image's own unprivileged user, so it needs no capabilities to start
+    networks: [backend]
+    mem_limit: 256m
 
   payments-mock:
+    <<: *locked-down
     image: python:3.12-slim
     command: ["python", "-u", "/app/payments_mock.py"]
     volumes:
       - ./apps:/app:ro
       - ./state/config:/config:ro
-    restart: "no"
+    networks: [backend]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+
+networks:
+  backend:
+    internal: true  # no route out of the host
+  edge: {}

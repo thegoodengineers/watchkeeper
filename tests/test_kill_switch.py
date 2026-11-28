@@ -57,3 +57,34 @@ def test_kill_terminates_the_whole_process_tree(kill_file):
     with pytest.raises(sandbox.Cancelled):
         sandbox.run_cancellable(tree, timeout=60, cancellable=True)
     assert time.monotonic() - start < 8, "a grandchild kept the pipes open: the tree was not killed"
+
+
+# --- the kill switch enforced from outside the agent process -----------------------------------------------------
+
+
+def _agent_like(tmp_path, monkeypatch, seconds):
+    import subprocess
+    import sys
+
+    proc = subprocess.Popen([sys.executable, "-c", f"import time; time.sleep({seconds})"])
+    monkeypatch.setattr(sandbox, "PID_FILE", tmp_path / "watchkeeper.pid")
+    (tmp_path / "watchkeeper.pid").write_text(str(proc.pid))
+    return proc
+
+
+def test_an_agent_that_stops_by_itself_is_left_alone(tmp_path, monkeypatch):
+    proc = _agent_like(tmp_path, monkeypatch, 0.3)
+    assert "stopped by itself" in sandbox.stop_agent(grace=5)
+    assert proc.wait(timeout=5) == 0  # it exited normally; nothing was terminated
+
+
+def test_an_agent_that_does_not_stop_is_terminated_from_outside(tmp_path, monkeypatch):
+    proc = _agent_like(tmp_path, monkeypatch, 60)
+    message = sandbox.stop_agent(grace=0.5)
+    assert "process tree was terminated" in message and "STILL RUNNING" not in message
+    proc.wait(timeout=5)  # really gone
+
+
+def test_no_registered_agent_is_reported_plainly(tmp_path, monkeypatch):
+    monkeypatch.setattr(sandbox, "PID_FILE", tmp_path / "watchkeeper.pid")
+    assert "no running Watchkeeper process" in sandbox.stop_agent(grace=0.1)
