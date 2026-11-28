@@ -112,6 +112,12 @@ def _write(rows: list[dict]) -> None:
                          f"| [traces/{r['trace']}](../../traces/{r['trace']}) |")
         else:
             lines.append(f"| {i} | {r['phase']} | - | {r['result']} | - | {r.get('trace') or '-'} |")
+    for f in sorted(OUT.glob("earlier-*.json")):  # earlier runs stay visible
+        old = json.loads(f.read_text(encoding="utf-8"))
+        old_ms = [r["stopped_ms"] for r in old if r.get("stopped_ms") is not None]
+        if old_ms:
+            lines += ["", f"Earlier run kept in `{f.name}`: {len(old_ms)} presses, median {statistics.median(old_ms):.0f} ms, "
+                          f"max {max(old_ms)} ms, calls allowed after a press: {sum(r.get('allowed_after_press', 0) for r in old)}."]
     lines += ["", "Limits: one machine, one incident type, polling every 0.2 s; not a hard real-time guarantee.", ""]
     (OUT / "RESULTS.md").write_text("\n".join(lines), encoding="utf-8")
 
