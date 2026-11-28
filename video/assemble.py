@@ -2,8 +2,8 @@
 
     python video/assemble.py            # writes video/out/watchkeeper-demo.mp4
 
-Every number in the narration and on screen is read at build time from the result files (the Trap Pack run-2
-results and the recorded clips' traces), never typed in. Footage is labelled with its trace file and real speed.
+Every number in the narration and on screen is read at build time from the result files (the latest Trap Pack
+run's results, the soak results and the recorded clips' traces), never typed in. Footage is labelled with its trace file and real speed.
 """
 
 from __future__ import annotations

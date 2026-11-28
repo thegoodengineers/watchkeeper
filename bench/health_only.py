@@ -46,8 +46,8 @@ def main() -> int:
     lines += [f"| `{c}` | {n} |" for c, n in by_check.most_common()]
     lines += ["", "| Trace | Checks that failed | Watchkeeper's outcome |", "|---|---|---|"]
     lines += [f"| [traces/{n}](../../traces/{n}) | {f} | {o} |" for n, f, o in rows]
-    lines += ["", "Limits: these incidents come from our own sandbox and incident list (`silent-data-loss`, "
-              "`bad-rollback` and others), so the count shows the mechanism, not a rate you would see in production.", ""]
+    lines += ["", "Limits: in every one of these the only failed check was `order_persisted`, which only our own "
+              "`silent-data-loss` incident breaks; the count shows the mechanism, not a rate you would see in production.", ""]
     (OUT / "RESULTS.md").write_text("\n".join(lines), encoding="utf-8")
     print(f"{len(rows)} of {checked} verified incidents would have been closed by a /health-only responder")
     return 0
