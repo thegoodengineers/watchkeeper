@@ -256,3 +256,13 @@ def test_replay_runs_are_labelled_and_carry_provenance(world):
     assert set(start["policy_pins"]) == {"standing_orders.toml", "postconditions.toml", "precedents.toml"}
     assert start["git_commit"]
     assert world["paged"][0].startswith("[Replay of model answers recorded in an earlier live run")
+
+
+def test_kill_pressed_while_a_call_is_being_checked_stops_it_before_it_starts(world, tmp_path, monkeypatch):
+    def recheck_then_kill(alert):  # the operator presses kill during the pre-change re-check
+        (tmp_path / "KILL").write_text("now")
+        return True
+
+    monkeypatch.setattr(agent, "still_active", recheck_then_kill)
+    r = agent.handle(ALERT, ScriptedLLM(msg(("restart_container", {"service": "orders-api"}))), P, echo=False)
+    assert r["outcome"] == "killed" and world["executed"] == []

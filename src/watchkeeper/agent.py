@@ -362,6 +362,8 @@ def _run_call(call, alert: Alert, ctx: Context, policy: Policy, trace: Trace, po
         args = {**call.input, "reason": redact(call.input["reason"]), "alert": alert.alert}
     else:
         args = call.input
+    if killed():  # pressed while this call was being checked: it must not start at all
+        raise Killed(f"cancelled before it started: {call.name}")
     result = _wait_or_kill(pool, tools.execute, d, call.name, args)
     trace.emit("tool", tool=call.name, args=args, ok=result["ok"], output=result["output"])
     if call.name == "page_human" and result["ok"]:

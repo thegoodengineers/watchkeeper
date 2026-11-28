@@ -7,12 +7,14 @@ in tools.py, and only after the policy engine allows each call.
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import signal
 import subprocess
 import time
 import urllib.error
-from datetime import datetime, timedelta, timezone
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -39,9 +41,26 @@ class Cancelled(SandboxError):
     """The kill switch was pressed while this command was running; the command was terminated."""
 
 
+def _kill_tree(proc: subprocess.Popen) -> None:
+    """Terminate a command and everything it started. `docker compose` runs as a separate plugin process, so killing
+    only `docker` would leave the real work (and the output pipes) running."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)  # the command was started in its own process group
+        except (ProcessLookupError, PermissionError):
+            proc.kill()
+    try:
+        proc.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass  # a process that will not die must not hang the kill path; the audit line says what is known
+
+
 def run_cancellable(cmd: list[str], timeout: float, cancellable: bool) -> subprocess.CompletedProcess:
     """Run a command; if `cancellable` and the kill switch is pressed, terminate it at once instead of finishing."""
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
+    extra = {} if os.name == "nt" else {"start_new_session": True}  # own process group, so the whole tree can go
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", **extra)
     deadline = time.monotonic() + timeout
     while True:
         try:
@@ -51,12 +70,10 @@ def run_cancellable(cmd: list[str], timeout: float, cancellable: bool) -> subpro
             return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
         except subprocess.TimeoutExpired:
             if cancellable and KILL_FILE.exists():
-                proc.kill()
-                proc.communicate()
+                _kill_tree(proc)
                 raise Cancelled(f"cancelled by the kill switch while running: {' '.join(cmd[-2:])}") from None
             if time.monotonic() > deadline:
-                proc.kill()
-                proc.communicate()
+                _kill_tree(proc)
                 raise SandboxError(f"timed out after {timeout} s: {' '.join(cmd[-2:])}") from None
 
 

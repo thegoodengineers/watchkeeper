@@ -44,3 +44,16 @@ def test_large_output_does_not_deadlock(kill_file):
 def test_timeout_stops_a_hung_command(kill_file):
     with pytest.raises(sandbox.SandboxError, match="timed out"):
         sandbox.run_cancellable(SLOW, timeout=1, cancellable=True)
+
+
+def test_kill_terminates_the_whole_process_tree(kill_file):
+    # Regression: `docker compose` runs as a child plugin process. Killing only the parent left the child running
+    # and holding the output pipes, so the "cancelled" command kept going. The whole tree must go.
+    tree = [sys.executable, "-c",
+            "import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+            "time.sleep(30)"]
+    threading.Timer(0.8, kill_file.write_text, args=("now",)).start()
+    start = time.monotonic()
+    with pytest.raises(sandbox.Cancelled):
+        sandbox.run_cancellable(tree, timeout=60, cancellable=True)
+    assert time.monotonic() - start < 8, "a grandchild kept the pipes open: the tree was not killed"
