@@ -3,8 +3,9 @@
 Track: **Developer Workflow** (on-call first response).
 
 Watchkeeper is an on-call first responder. When a monitoring alert fires, it investigates, applies only the fix its
-standing orders allow for that alert, verifies in code that the service recovered, undoes a fix that did not work,
-and pages a human whenever it cannot finish the job or a human must know. No human is in the loop on the way.
+standing orders allow for that alert, verifies in code that the service recovered, undoes a rollback or flag change
+that did not work (a restart or log cleanup has nothing to undo), and pages a human whenever it cannot finish the
+job. A verified fix wakes no one; follow-ups go to the human as FYI notes. No human is in the loop on the way.
 
 ## Architecture
 
@@ -61,10 +62,13 @@ verification and the kill switch sit between the model and every action, in code
 | write | `rollback_config` | `service` | as above; always to the recorded last-known-good config, the agent cannot choose a version |
 | write | `clear_rotated_logs` | `path` | as above; deletes only `app.log.N`, never the live log |
 | write | `set_flag` | `service`, `flag`, `value` | as above, and only the exact flag and value in the order |
-| escalate | `page_human` | `message` (1-2000 chars) | always, unless the kill switch is set |
+| escalate | `page_human` | `message` (1-2000 chars) | always, unless the kill switch is set; wakes the on-call human |
+| escalate | `notify_human` | `message` (1-2000 chars) | always, unless the kill switch is set; an FYI note that wakes no one |
 | escalate | `propose_fix` | `action`, `resource`, `reason` | always; writes a proposal for a human, changes nothing (the alert is filled in by code) |
 
-There is no destroy tier: no shell, SQL, HTTP, file-write or delete tool exists. Writes also stop when a freeze
+There is no destroy tier: no shell, SQL, HTTP or general file tool exists; the only file changes are the three
+fixed-target writes above (one of them deletes rotated `app.log.N` files in one pinned path). Writes also stop when
+the action log is unreadable, when a freeze
 window is active or unknown, when the orders have expired, when the same fix already failed in this incident, or
 when a budget is used up: 3 changes per incident, each fix's daily limit, 10 changes an hour across all incidents.
 An approved precedent expires after 30 days. An incident also stops and pages a human after 15 model steps, $1 of
@@ -86,8 +90,10 @@ output tokens.
 - **Docker** (Docker Desktop, or Docker Engine with Compose v2) and **Python 3.11+**.
 - **Live mode:** a model API key (any paid tier) and `WATCHKEEPER_MODEL` in `.env`. Measured cost per incident is in
   the README results block.
-- **Replay mode:** no key and no cost. `python -m watchkeeper run --replay traces/<incident>.responses.jsonl`
-  replays a recorded run's model answers against a fresh sandbox; the policy engine, tools and verification still run.
+- **Replay mode:** no key and no cost. `python -m watchkeeper demo <incident>` starts the sandbox, breaks it and
+  replays a recorded run's model answers against it (or, after `up` and `chaos <incident>`,
+  `python -m watchkeeper run --replay traces/<incident>.responses.jsonl`); the policy engine, tools and verification
+  still run.
 - **Read only:** `python -m watchkeeper replay traces/<incident>.jsonl` needs neither Docker nor a key.
 
 ## Limits (honest)
@@ -95,6 +101,10 @@ output tokens.
 - The sandbox is three small services on one machine. The incident catalogue covers restarts, a config rollback,
   rotated-log cleanup and a payments circuit breaker; anything else is escalated, by design.
 - Alerts come from Watchkeeper's own watcher (polling every 5 seconds) or, with `serve`, from Alertmanager-style
-  webhooks; every alert is re-checked against Watchkeeper's own probes before anything is done.
+  webhooks; every alert is re-checked against Watchkeeper's own probes before anything is done, and a webhook alert
+  they cannot confirm only leaves an FYI note.
+- On watch, an alert still firing after an unfixed incident is handled again (new trace, new page) every 10 minutes,
+  and a fixed alert that returns is handled again after 60 seconds. The watcher writes a heartbeat after every poll
+  and pages if it cannot read the system for 3 polls in a row.
 - Replay mode reproduces the model's recorded answers; if the sandbox behaves differently on a judge's machine, the
   recorded answers can stop fitting and the run ends in an escalation.
