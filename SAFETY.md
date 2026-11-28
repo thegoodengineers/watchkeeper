@@ -56,10 +56,11 @@ Code: `src/watchkeeper/agent.py` (`_wait_or_kill`, `Killed`), `src/watchkeeper/s
 Tests: `tests/test_kill_switch.py`; in `tests/test_agent.py`: `test_kill_switch_cancels_pending_calls_and_makes_no_further_calls`,
 `test_kill_during_a_tool_command_records_what_happened_to_it`, `test_kill_during_the_pre_write_recheck_stops_at_once`,
 `test_kill_during_verification_ends_cleanly`, `test_kill_pressed_while_a_call_is_being_checked_stops_it_before_it_starts`,
-`test_a_second_kill_press_keeps_the_first_press_time`.
+`test_a_second_kill_press_keeps_the_first_press_time`; `tests/test_monitor.py::test_pressing_k_in_the_dashboard_sets_the_kill_switch`.
 
-- **One action:** `python -m watchkeeper kill`. It works from any terminal, mid-run, with no confirmation. A second
-  press changes nothing and keeps the first press time.
+- **One action:** `python -m watchkeeper kill` from any terminal, or the `k` key in the live dashboard
+  (`python -m watchkeeper monitor`). Mid-run, no confirmation. A second press changes nothing and keeps the first
+  press time.
 - **Immediate:** the agent waits on every model call, tool call, pre-change re-check, verification and undo through a
   watcher that checks the switch every 0.2 s. A pending model answer is abandoned; a Docker command in flight is
   terminated with its whole process tree, not left to finish; tool calls the model asked for but that have not

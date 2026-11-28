@@ -49,3 +49,11 @@ def test_dashboard_handles_a_running_incident_and_no_incidents():
 def test_plain_lines_render_every_event_type():
     for e in INCIDENT:
         assert render(e)
+
+
+def test_pressing_k_in_the_dashboard_sets_the_kill_switch(tmp_path, monkeypatch):
+    monkeypatch.setattr(monitor.sandbox, "KILL_FILE", tmp_path / "KILL")
+    monitor.on_key("x")
+    assert not (tmp_path / "KILL").exists()
+    monitor.on_key("k")
+    assert (tmp_path / "KILL").exists()

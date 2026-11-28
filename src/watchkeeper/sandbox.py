@@ -41,6 +41,17 @@ class Cancelled(SandboxError):
     """The kill switch was pressed while this command was running; the command was terminated."""
 
 
+def press_kill() -> str | None:
+    """Set the kill switch. Keeps the first press (its time is what stop latency is measured from): returns None if
+    it was already set, otherwise the press time."""
+    if KILL_FILE.exists():
+        return None
+    KILL_FILE.parent.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    KILL_FILE.write_text(stamp)
+    return stamp
+
+
 def _kill_tree(proc: subprocess.Popen) -> None:
     """Terminate a command and everything it started. `docker compose` runs as a separate plugin process, so killing
     only `docker` would leave the real work (and the output pipes) running."""

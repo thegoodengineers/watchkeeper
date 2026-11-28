@@ -103,11 +103,9 @@ def main(argv: list[str] | None = None) -> int:
             if args.clear:
                 agent.KILL_FILE.unlink(missing_ok=True)
                 print("kill switch cleared")
-            elif agent.KILL_FILE.exists():  # keep the first press: its time is what stop latency is measured from
-                print(f"KILL SWITCH already set (since {agent.KILL_FILE.read_text().strip()}). Watchkeeper is stopped.")
+            elif sandbox.press_kill() is None:
+                print(f"KILL SWITCH already set (since {sandbox.KILL_FILE.read_text().strip()}). Watchkeeper is stopped.")
             else:
-                agent.KILL_FILE.parent.mkdir(parents=True, exist_ok=True)
-                agent.KILL_FILE.write_text(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
                 print("KILL SWITCH SET: Watchkeeper stops now; pending tool calls are cancelled.")
         elif args.command == "run":
             from watchkeeper.llm import LLM

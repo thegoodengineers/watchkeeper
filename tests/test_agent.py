@@ -345,7 +345,7 @@ def test_kill_during_verification_ends_cleanly(world, tmp_path, monkeypatch):
 def test_a_second_kill_press_keeps_the_first_press_time(tmp_path, monkeypatch):
     from watchkeeper.__main__ import main
 
-    monkeypatch.setattr(agent, "KILL_FILE", tmp_path / "KILL")
+    monkeypatch.setattr(agent.sandbox, "KILL_FILE", tmp_path / "KILL")
     assert main(["kill"]) == 0
     first = (tmp_path / "KILL").read_text()
     assert main(["kill"]) == 0 and (tmp_path / "KILL").read_text() == first
