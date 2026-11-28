@@ -31,6 +31,8 @@ def main(argv: list[str] | None = None) -> int:
     mon.add_argument("--plain", action="store_true", help="plain scrolling text instead of the dashboard")
     rp = sub.add_parser("replay", help="re-print a recorded trace step by step (no Docker, no key)")
     rp.add_argument("trace", type=Path)
+    vt = sub.add_parser("verify-trace", help="check the tamper-evident hash chain of traces (default: all of traces/)")
+    vt.add_argument("traces", nargs="*", type=Path)
     dm = sub.add_parser("demo", help="one command: start the sandbox, break it, watch Watchkeeper fix it")
     dm.add_argument("incident", nargs="?", default="bad-deploy",
                     help="service-down, redis-down, bad-deploy (default), disk-full, payments-slow")
@@ -65,6 +67,18 @@ def main(argv: list[str] | None = None) -> int:
         from watchkeeper import trace
 
         return trace.replay(args.trace)
+    if args.command == "verify-trace":
+        from watchkeeper import trace
+
+        files = args.traces or sorted(p for p in trace.TRACES.glob("*.jsonl") if not p.name.endswith(".responses.jsonl"))
+        counts = {"intact": 0, "unchained": 0, "broken": 0}
+        for f in files:
+            status, detail = trace.verify_chain(f)
+            counts[status] += 1
+            if status != "unchained" or args.traces:
+                print(f"{status.upper():9} {f.name}: {detail}")
+        print(f"{counts['intact']} intact, {counts['broken']} broken, {counts['unchained']} older traces without a chain")
+        return 1 if counts["broken"] else 0
     if args.command == "monitor":
         if args.plain:
             return _monitor()

@@ -46,6 +46,9 @@ Tests: `tests/test_kill_switch.py`, `tests/test_agent.py::test_kill_switch_cance
 - **Immediate:** the agent waits on every model call and tool call through a watcher that checks the switch every
   0.2 s. A pending model answer is abandoned; a Docker command in flight is terminated (`proc.kill()`), not left
   to finish; tool calls the model asked for but that have not started are cancelled and never run.
+- **Measured:** every kill writes `stopped_ms_after_press` into the trace (from the KILL file's write time to the
+  agent stopping). In a live run pressed during a rollback it was 151 ms, and the `docker restart` in flight was
+  cancelled ([trace](traces/20261128T051353Z-BadDeploy-orders-api.jsonl)). The 0.2 s polling interval bounds it; it is not a hard real-time guarantee.
 - **Nothing runs after it:** the policy engine refuses every call while the switch is set (`killed` rule), paging
   included. The last audit line records what was in flight and which calls were cancelled.
 - **No automatic undo after a kill.** A kill means "stop touching the system", so Watchkeeper does not run an undo
@@ -68,6 +71,10 @@ Code: `src/watchkeeper/trace.py`. Committed examples: `traces/`.
 - Every incident writes `traces/<time>-<alert>-<target>.jsonl` as it happens, one JSON line per event: the alert,
   each re-check, each model step (tool calls, token counts, cost so far, reasoning summary), each policy decision
   with its rule, each tool result, each verification with every check, each undo, page, kill and the final outcome.
+- **Tamper-evident:** every line carries `prev`, the SHA-256 of the previous line, so editing, inserting or deleting a
+  line breaks the chain; `python -m watchkeeper verify-trace` checks every trace (traces from before 28 Nov 05:15 UTC
+  predate the chain and are reported as such). A chain cannot stop someone rewriting a whole file and every hash;
+  committing traces to git is what anchors them.
 - `python -m watchkeeper replay traces/<file>.jsonl` re-prints a past run step by step; it needs no Docker and no key.
 - Live runs also record the model's exact answers (`<file>.responses.jsonl`), so `python -m watchkeeper run --replay`
   can re-run an incident against a fresh sandbox with the same decisions and no API key.

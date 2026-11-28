@@ -99,6 +99,14 @@ def killed() -> bool:
     return KILL_FILE.exists()
 
 
+def _ms_since_press() -> int | None:
+    """Milliseconds from the kill switch being pressed (the KILL file's write time) to now; None if it is gone."""
+    try:
+        return max(0, round((time.time() - KILL_FILE.stat().st_mtime) * 1000))
+    except OSError:
+        return None
+
+
 def tool_schemas(policy: Policy) -> list[dict]:
     enums = {
         "service": sorted(policy.read_services),
@@ -280,6 +288,7 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
         else:
             page("watchkeeper", f"{alert.alert} on {alert.target}: step limit {MAX_STEPS} reached without a fix.")
     except Killed as exc:
+        stopped_ms = _ms_since_press()  # measured before waiting to record the in-flight call's fate
         detail = str(exc) or "stopped while waiting"
         fate = ""
         if exc.future is not None and in_flight.startswith("model step"):
@@ -298,6 +307,7 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
             "killed",
             detail=f"{detail}; in flight: {in_flight}.{fate} No further tool calls were made. "
             "Check the sandbox state with `python -m watchkeeper alerts` before resuming.",
+            stopped_ms_after_press=stopped_ms,
         )
         pool.shutdown(wait=False, cancel_futures=True)
         return end("killed", "Stopped by the kill switch.")

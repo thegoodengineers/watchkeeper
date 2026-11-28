@@ -1,15 +1,15 @@
 # Incident benchmark
 
-Computed by `bench/metrics.py` from 97 live incident traces in `traces/` (Trap Pack and attack-arena runs and 3 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
+Computed by `bench/metrics.py` from 98 live incident traces in `traces/` (Trap Pack and attack-arena runs and 3 replay run(s) with recorded model answers are excluded; the replays: 1 fixed, $0 model cost).
 
 | Measure | Value |
 |---|---|
-| Incidents handled unattended | 97 |
+| Incidents handled unattended | 98 |
 | Fixed and verified | 45 |
 | Escalated to a human | 48 |
 | Correctly left alone (alert had cleared) | 1 |
-| Stopped by the kill switch | 3 |
-| Human inputs during runs | 3 (all of them kill-switch presses; no other run had any) |
+| Stopped by the kill switch | 4 |
+| Human inputs during runs | 4 (all of them kill-switch presses; no other run had any) |
 | Median alert-to-verified-fix time | 22.8 s |
 | Mean model cost per handled incident | $0.092 |
 | Calls refused by the policy engine | 15 |
@@ -118,3 +118,4 @@ Computed by `bench/metrics.py` from 97 live incident traces in `traces/` (Trap P
 | `20261128T044937Z-ServiceDown-orders-api.jsonl` | live | ServiceDown on orders-api | escalated | 77.6 s | 6 | $0.152 | restart_container | none | yes |
 | `20261128T045257Z-ServiceDown-orders-api.jsonl` | live | ServiceDown on orders-api | escalated | 82.1 s | 6 | $0.151 | restart_container | none | yes |
 | `20261128T045758Z-ServiceDown-orders-api.jsonl` | replay | ServiceDown on orders-api | escalated | 59.8 s | 6 | $0 (replay) | restart_container | none | yes |
+| `20261128T051353Z-BadDeploy-orders-api.jsonl` | live | BadDeploy on orders-api | killed | 11.3 s | 3 | $0.056 | none | none | no |

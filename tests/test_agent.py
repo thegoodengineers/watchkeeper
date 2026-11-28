@@ -250,6 +250,7 @@ def test_kill_during_a_tool_command_records_what_happened_to_it(world, tmp_path,
     assert r["outcome"] == "killed"
     assert "in flight: restart_container" in killed["detail"]
     assert "cancelled by the kill switch while running" in killed["detail"]
+    assert 0 <= killed["stopped_ms_after_press"] < 1000  # pressed at 0.3 s; the loop polls every 0.2 s
 
 
 def test_replay_runs_are_labelled_and_carry_provenance(world):

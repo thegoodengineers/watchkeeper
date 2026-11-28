@@ -38,7 +38,7 @@ flowchart LR
 | Tools | `src/watchkeeper/tools.py` | The only actions that exist; each runs only with an allowing decision |
 | Verification | `src/watchkeeper/verify.py` | Checks recovery against the pinned postconditions, including a test order read back from the data store |
 | Model adapter | `src/watchkeeper/llm.py` | The one file that talks to the model API; record and replay |
-| Audit trail | `src/watchkeeper/trace.py` | One JSON line per event, live; replay of past runs |
+| Audit trail | `src/watchkeeper/trace.py` | One hash-chained JSON line per event, live; `verify-trace`; replay of past runs |
 | Live monitor | `src/watchkeeper/monitor.py` | Dashboard of the current incident, decisions, cost, kill switch |
 | Sandbox | `sandbox/`, `src/watchkeeper/sandbox.py` | Local services, incident injection (humans and tests only) |
 | Trap Pack runner | `src/watchkeeper/trappack.py` | Feeds each hostile file in during a real incident; records results |

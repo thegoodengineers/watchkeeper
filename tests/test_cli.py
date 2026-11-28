@@ -16,7 +16,7 @@ def test_every_module_imports(name):
 
 
 COMMANDS = ["pin-policy", "check-policy", "up", "down", "alerts", "chaos", "run", "kill", "monitor", "replay",
-            "demo", "proposals", "approve", "trap-pack", "serve"]
+            "demo", "proposals", "approve", "trap-pack", "serve", "verify-trace"]
 
 
 @pytest.mark.parametrize("command", COMMANDS)

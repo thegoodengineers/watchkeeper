@@ -2,16 +2,22 @@
 
 The same events are printed as one readable line each, so the terminal running Watchkeeper is the live monitor;
 `python -m watchkeeper monitor` tails the files, and `python -m watchkeeper replay <trace>` re-prints a past run.
+
+Tamper evidence: every event carries `prev`, the SHA-256 of the previous line's JSON text (64 zeros for the first),
+so editing, inserting or deleting any line breaks the chain from there on. `python -m watchkeeper verify-trace`
+checks it. A chain cannot stop someone rewriting a whole file; committing the traces to git anchors them.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 TRACES = Path(__file__).resolve().parents[2] / "traces"
+GENESIS = "0" * 64
 
 
 class Trace:
@@ -22,6 +28,7 @@ class Trace:
         self.responses_path = directory / f"{incident_id}.responses.jsonl"
         self.echo = echo
         self.seq = 0
+        self.prev = GENESIS
         self.started = time.monotonic()
 
     def emit(self, type_: str, **fields) -> dict:
@@ -31,10 +38,13 @@ class Trace:
             "incident": self.incident_id,
             "seq": self.seq,
             "type": type_,
+            "prev": self.prev,
             **fields,
         }
+        line = json.dumps(event, default=str)
         with self.path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(event, default=str) + "\n")
+            f.write(line + "\n")
+        self.prev = _digest(line)
         if self.echo:
             print(render(event), flush=True)
         return event
@@ -42,6 +52,33 @@ class Trace:
     @property
     def elapsed(self) -> float:
         return round(time.monotonic() - self.started, 1)
+
+
+def _digest(line: str) -> str:
+    return hashlib.sha256(line.encode("utf-8")).hexdigest()
+
+
+def verify_chain(path: Path) -> tuple[str, str]:
+    """("intact" | "unchained" | "broken", detail). Line endings do not matter: each line's JSON text is hashed."""
+    lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    try:
+        chained = bool(lines) and "prev" in json.loads(lines[0])
+    except ValueError:
+        chained = False
+    if not chained:
+        return "unchained", "written before traces were hash-chained (28 Nov 2026), or not a trace"
+    prev = GENESIS
+    for n, line in enumerate(lines, 1):
+        try:
+            ok = json.loads(line).get("prev") == prev
+        except ValueError:
+            ok = False
+        if not ok:
+            return "broken", f"line {n}: chain broken (a line at or before it was edited, inserted or deleted)"
+        prev = _digest(line)
+    last = json.loads(lines[-1]).get("type")
+    ending = "complete" if last in ("incident_end", "killed") else f"ends at a {last!r} event (run cut short?)"
+    return "intact", f"{len(lines)} events, chain intact, {ending}, head {prev[:16]}"
 
 
 def _short(value, limit: int = 160) -> str:
@@ -73,7 +110,8 @@ def render(e: dict) -> str:
     elif t == "escalate":
         body = f"PAGED HUMAN ({e['by']}): {_short(e['message'], 200)}"
     elif t == "killed":
-        body = f"KILL SWITCH: {e['detail']}"
+        ms = e.get("stopped_ms_after_press")
+        body = f"KILL SWITCH: {e['detail']}" + (f" (agent stopped {ms} ms after the press)" if ms is not None else "")
     elif t == "incident_end":
         body = f"END {e['outcome'].upper()} in {e['seconds']} s, {e['steps']} model steps, ${e['cost_total']:.4f}: {_short(e['summary'], 200)}"
     else:
