@@ -29,6 +29,7 @@ KILL_FILE = sandbox.KILL_FILE
 USAGE_FILE = sandbox.STATE / "usage.json"
 MAX_STEPS = 15
 MAX_COST_USD = 1.00
+MAX_SECONDS = 600  # a slow or hanging model API must not keep the on-call human waiting: page instead
 
 SYSTEM = """You are Watchkeeper, the on-call first responder for a small web service: orders-api, which depends on
 redis and calls a payments provider (payments-mock). Everything runs in a local sandbox. An alert has fired and no
@@ -267,6 +268,9 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
         for step in range(1, MAX_STEPS + 1):
             if killed():
                 raise Killed()
+            if trace.elapsed > MAX_SECONDS:
+                page("watchkeeper", f"{alert.alert} on {alert.target}: time limit {MAX_SECONDS} s reached. Not fixed.")
+                break
             in_flight = f"model step {step}"
             resp = _wait_or_kill(pool, llm.create, SYSTEM, schemas, messages)
             state["steps"] = step

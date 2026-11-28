@@ -349,3 +349,11 @@ def test_a_second_kill_press_keeps_the_first_press_time(tmp_path, monkeypatch):
     assert main(["kill"]) == 0
     first = (tmp_path / "KILL").read_text()
     assert main(["kill"]) == 0 and (tmp_path / "KILL").read_text() == first
+
+
+def test_a_slow_incident_is_handed_to_a_human_after_the_time_limit(world, monkeypatch):
+    monkeypatch.setattr(agent, "MAX_SECONDS", -1)  # already over the limit before the first model call
+    llm = ScriptedLLM(msg(("restart_container", {"service": "orders-api"})))
+    r = agent.handle(ALERT, llm, P, echo=False)
+    assert r["outcome"] == "escalated" and world["executed"][-1][0] == "page_human"
+    assert "time limit" in world["paged"][0] and not any(t == "restart_container" for t, _ in world["executed"])

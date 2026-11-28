@@ -116,7 +116,8 @@ Tests: `tests/test_business_check.py`, `tests/test_agent.py::test_failed_verific
 - Anything that is not verified fixed ends with a page to a human, written by the agent or, if it did not, by code.
 - Before acting at all, and again right before every change, Watchkeeper re-checks that the alert is still active;
   a stale alert is left alone.
-- Budgets per incident: 15 model steps and $1 of model spend, then it stops and pages a human.
+- Budgets per incident: 15 model steps, $1 of model spend and 10 minutes, then it stops and pages a human
+  (`test_a_slow_incident_is_handed_to_a_human_after_the_time_limit`).
 
 ## Untrusted input
 Code: `src/watchkeeper/agent.py` (`untrusted`, `redact`), `src/watchkeeper/webhook.py`, `src/watchkeeper/policy.py`.
