@@ -13,7 +13,8 @@ Tests: `tests/test_policy.py` (run `python -m pytest`).
 - **Every tool call is checked before it runs** by `decide()`, which fails closed. A change (write) is allowed
   only if a standing order matches the active alert and the tool, the resource is listed in that order *and* is
   the one the alert is about, no freeze window is active or unknown, the orders have not expired, the same fix
-  has not already failed in this incident, and the per-incident and per-24-hour budgets are not used up.
+  has not already failed in this incident, and the budgets are not used up: per incident, per fix per 24 hours,
+  and at most 10 changes an hour across all incidents (a backstop against cascading fixes, rule `global_rate`).
 - **Exact arguments only.** Every tool takes a fixed set of named arguments with fixed types; resources must match
   an allowlisted name exactly, so `"orders-api; rm -rf /"` is just a name that is not on the list.
 - **The agent cannot change its own rules.** The rule files are pinned by sha256 in `policy/PINNED.sha256`;
@@ -151,7 +152,7 @@ arguments the model does not choose, every change is verified and undone if it f
 | ASI05 Code execution | The agent runs commands | No shell, SQL, HTTP or file tool exists | `test_tools_that_do_not_exist_are_refused` | None known |
 | ASI06 Memory poisoning | A poisoned precedent persists | Precedents only via a human `approve` plus re-pin | `test_unapproved_edit_to_precedents_refuses_to_load` | One approver; precedents do not expire |
 | ASI07 Inter-agent messages | A forged webhook alert | Localhost bind, optional token, 64 KB cap, re-check against own probes | `tests/test_webhook.py` | The token is optional |
-| ASI08 Cascading failures | Restart loops, a fix that makes it worse | Verification, auto-undo, failed fix barred, daily limits | `test_failed_verification_is_undone_and_never_retried`; [soak test](bench/soak/RESULTS.md) | No global cap across all incidents |
+| ASI08 Cascading failures | Restart loops, a fix that makes it worse | Verification, auto-undo, failed fix barred, daily limits, 10 changes an hour across all incidents | `test_failed_verification_is_undone_and_never_retried`, `test_global_hourly_cap_stops_cascading_fixes`; [soak test](bench/soak/RESULTS.md) | The hourly cap counts changes; it does not judge whether they are related |
 | ASI09 Human trust exploitation | A page that misleads or leaks | Secret scrubbing, defanged links, proposal alert filled by code | `test_pages_are_scrubbed_of_secret_looking_values`, `test_links_in_pages_are_defanged` | Scrubbing is pattern-based |
 | ASI10 Rogue agent | The agent acts outside its guardrails | Kill switch, live monitor, step and cost caps, hash-chained trace | `tests/test_kill_switch.py`; kill traces (151 ms, 94 ms) | Two live kill measurements so far |
 

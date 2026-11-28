@@ -13,6 +13,7 @@ expires = 2026-12-31T23:59:59Z
 
 [budget]
 max_writes_per_incident = 3
+max_writes_per_hour = 10   # across all incidents: more than this and something bigger is wrong; a human decides
 
 [[order]]
 alert = "ServiceDown"

@@ -183,6 +183,15 @@ def _uses_24h(now: datetime) -> dict[tuple[str, str], int]:
     return {tuple(k.split("|", 1)): sum(1 for t in v if t > cutoff) for k, v in raw.items()}
 
 
+def _writes_last_hour(now: datetime) -> int:
+    try:
+        raw = json.loads(USAGE_FILE.read_text())
+    except (OSError, ValueError):
+        return 0
+    cutoff = (now - timedelta(hours=1)).timestamp()
+    return sum(1 for v in raw.values() for t in v if t > cutoff)
+
+
 def _record_use(tool: str, resource: str, now: datetime) -> None:
     try:
         raw = json.loads(USAGE_FILE.read_text())
@@ -241,7 +250,8 @@ def handle(alert: Alert, llm: LLM, policy: Policy | None = None, echo: bool = Tr
     if not active:
         return end("no_action", "The alert had already cleared on re-check, so nothing was changed.")
 
-    ctx = Context(alert=alert.alert, target=alert.target, now=now, uses_24h=_uses_24h(now))
+    ctx = Context(alert=alert.alert, target=alert.target, now=now, uses_24h=_uses_24h(now),
+                  writes_last_hour=_writes_last_hour(now))
     schemas = tool_schemas(policy)
     messages: list = [
         {
@@ -404,6 +414,7 @@ def _run_call(call, alert: Alert, ctx: Context, policy: Policy, trace: Trace, po
     ctx.writes_done += 1
     _record_use(call.name, resource, ctx.now)
     ctx.uses_24h[(call.name, resource)] = ctx.uses_24h.get((call.name, resource), 0) + 1
+    ctx.writes_last_hour += 1
     if not result["ok"]:
         ctx.failed_fixes = ctx.failed_fixes | {(call.name, resource)}
         return _result(call.id, f"{result['output']}. This fix will not be retried.", error=True)

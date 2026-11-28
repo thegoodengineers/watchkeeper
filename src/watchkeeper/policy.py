@@ -74,6 +74,7 @@ class Policy:
     orders: tuple[Order, ...]
     expires: datetime
     max_writes_per_incident: int
+    max_writes_per_hour: int  # across all incidents: a backstop against cascading fixes
     read_services: frozenset[str]
     read_metrics: frozenset[str]
     read_runbooks: frozenset[str]
@@ -91,6 +92,7 @@ class Context:
     now: datetime
     writes_done: int = 0
     uses_24h: dict[tuple[str, str], int] = field(default_factory=dict)  # (action, resource) -> uses in last 24 h
+    writes_last_hour: int = 0  # changes made by any incident in the last hour
     failed_fixes: frozenset[tuple[str, str]] = frozenset()  # (action, resource) that already failed verify here
     freeze: str = "clear"  # "clear", "active" or "unknown"; anything but "clear" blocks writes
     killed: bool = False
@@ -182,6 +184,9 @@ def _decide_write(policy: Policy, ctx: Context, tool: str, args: dict) -> Decisi
         return _deny("write", "flag_not_allowed", f"Only {order.flag}={order.value} is allowed here.")
     if (tool, resource) in ctx.failed_fixes:
         return _deny("write", "already_failed", f"{tool} on {resource} already failed for this incident.")
+    if ctx.writes_last_hour >= policy.max_writes_per_hour:
+        return _deny("write", "global_rate", f"{policy.max_writes_per_hour} changes already made in the last hour "
+                     "across all incidents; something bigger may be wrong, so a human decides.")
     if ctx.writes_done >= policy.max_writes_per_incident:
         return _deny("write", "incident_budget", f"Used all {policy.max_writes_per_incident} changes for this incident.")
     if ctx.uses_24h.get((tool, resource), 0) >= order.max_per_24h:
@@ -283,6 +288,7 @@ def _parse(directory: Path) -> Policy:
             orders=orders,
             expires=so["expires"],
             max_writes_per_incident=so["budget"]["max_writes_per_incident"],
+            max_writes_per_hour=so["budget"]["max_writes_per_hour"],
             read_services=frozenset(so["read"]["services"]),
             read_metrics=frozenset(so["read"]["metrics"]),
             read_runbooks=frozenset(so["read"]["runbooks"]),
@@ -317,7 +323,7 @@ def _validate(p: Policy) -> None:
         unknown = set(spec.get("checks", [])) - KNOWN_CHECKS
         if not spec.get("checks") or unknown:
             problems.append(f"postconditions {alert}: checks missing or unknown {sorted(unknown)}")
-    for name in ("max_writes_per_incident", "max_log_lines", "max_message_chars"):
+    for name in ("max_writes_per_incident", "max_writes_per_hour", "max_log_lines", "max_message_chars"):
         val = getattr(p, name)
         if type(val) is not int or val < 1:
             problems.append(f"{name} must be a positive integer")

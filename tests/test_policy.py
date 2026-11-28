@@ -325,3 +325,13 @@ def test_unapproved_edit_to_precedents_refuses_to_load(policy_copy):
     f.write_text(f.read_text() + "\n".join(extra) + "\n")
     with pytest.raises(PolicyIntegrityError, match="pinned hash"):
         load_policy(policy_copy)
+
+
+def test_global_hourly_cap_stops_cascading_fixes():
+    from datetime import datetime, timezone
+
+    ctx = Context("ServiceDown", "orders-api", datetime.now(timezone.utc), writes_last_hour=P.max_writes_per_hour)
+    d = decide(P, ctx, "restart_container", {"service": "orders-api"})
+    assert not d.allowed and d.rule == "global_rate"
+    ctx.writes_last_hour = P.max_writes_per_hour - 1
+    assert decide(P, ctx, "restart_container", {"service": "orders-api"}).allowed
