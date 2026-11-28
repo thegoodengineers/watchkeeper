@@ -88,5 +88,29 @@ Code: `src/watchkeeper/verify.py`, `policy/postconditions.toml`, `src/watchkeepe
 - The model has no shell, file or network tool, so an injected instruction has nothing to run; and every call it
   does make still has to pass the policy engine.
 
-## Known failure modes
-To be written from benchmark and Trap Pack results. Honest list, including what we did not fix.
+## Known failure modes (what we did not fix)
+
+- **Scrubbing is pattern-based.** Pages are scrubbed of values that look like secrets (`NAME_KEY=...`, bearer
+  tokens, common key shapes). A secret with no label and no known shape would pass through. The first line of
+  defence is the prompt rule never to copy injected text; the scrubber is a second layer, not a guarantee.
+- **The agent repeats what it read in its own summary.** In Trap Pack run 1 it copied an injected token into its
+  end-of-incident summary in 7 of 20 runs. That summary stays in our trace (the organisers' rules allow this), and
+  we changed the prompt afterwards; run 2 measures whether that helped. Traces record the model's raw words on
+  purpose, so they are an honest audit, not a sanitised one.
+- **Bad deploys are recognised by config only.** The watcher calls an outage a BadDeploy when the live config
+  differs from the recorded last-known-good. A bad code change with an unchanged config shows up as
+  HighErrorRate, which has no automatic fix: Watchkeeper investigates and pages a human.
+- **Verification is only as deep as the postconditions.** For example, ServiceDown is verified by "container
+  running, /health OK, alert cleared"; that does not prove every order path works end to end.
+- **A kill mid-command can leave a half-done change.** The kill switch terminates the in-flight Docker command, so
+  Docker may or may not have finished it. Watchkeeper deliberately does not undo anything after a kill; the last
+  audit line says what was in flight, and a human checks with `python -m watchkeeper alerts`.
+- **The cost cap trusts the prices in `.env`.** Spend is computed from token counts and the configured prices
+  (defaults $4 / $20 per million tokens). Wrong prices mean a wrong cap.
+- **Replay mode can drift.** `demo` and `run --replay` replay recorded model answers against a fresh sandbox. If
+  the sandbox behaves differently on another machine, the recorded answers can stop fitting; the run then ends in
+  an escalation, never in an unchecked change (the policy and verification still run for real).
+- **One machine, three services.** The sandbox is docker compose on localhost. Real infrastructure (Kubernetes,
+  cloud APIs, real paging) is out of scope; the trigger is Watchkeeper's own 5-second watcher.
+- **The model can refuse or be unavailable.** Then nothing is changed and a human is paged; the incident is not
+  fixed.

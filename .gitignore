@@ -13,3 +13,6 @@ venv/
 
 # Sandbox runtime state (config, logs, pager)
 sandbox/state/
+
+# Video build output (frames, segments, renders)
+video/out/

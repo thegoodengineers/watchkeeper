@@ -35,6 +35,11 @@ def incidents() -> list[dict]:
             continue
         ev = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
         start = next(e for e in ev if e["type"] == "incident_start")
+        # Replay runs reuse recorded model answers: real tools and checks, but not new model decisions or cost.
+        # Older traces have no model_mode; a run that used the model but saved no answers was a replay.
+        replay = start.get("model_mode") == "replay" or (
+            "model_mode" not in start and any(e["type"] == "model" for e in ev)
+            and not path.with_name(path.name.replace(".jsonl", ".responses.jsonl")).is_file())
         end = next((e for e in reversed(ev) if e["type"] == "incident_end"), None)
         if end is None:
             continue  # interrupted run: no result to report
@@ -50,16 +55,21 @@ def incidents() -> list[dict]:
                 "refused": [f"{e['tool']} ({e['rule']})" for e in ev if e["type"] == "policy" and not e["allowed"]],
                 "paged": any(e["type"] == "escalate" for e in ev),
                 "human_inputs": 0,  # there is no tool or channel through which a human can intervene mid-run
+                "replay": replay,
             }
         )
     return rows
 
 
-def summary(rows: list[dict]) -> str:
+def summary(all_rows: list[dict]) -> str:
+    replays = [r for r in all_rows if r["replay"]]
+    rows = [r for r in all_rows if not r["replay"]]
     fixed = [r for r in rows if r["outcome"] == "fixed"]
     count = lambda o: sum(1 for r in rows if r["outcome"] == o)  # noqa: E731
     lines = [
-        f"Computed by `bench/metrics.py` from {len(rows)} incident traces in `traces/` (Trap Pack runs excluded).",
+        f"Computed by `bench/metrics.py` from {len(rows)} live incident traces in `traces/` (Trap Pack runs and "
+        f"{len(replays)} replay run(s) with recorded model answers are excluded; the replays: "
+        f"{sum(r['outcome'] == 'fixed' for r in replays)} fixed, $0 model cost).",
         "",
         "| Measure | Value |",
         "|---|---|",
@@ -77,10 +87,13 @@ def summary(rows: list[dict]) -> str:
 
 
 def table(rows: list[dict]) -> str:
-    out = ["| Trace | Alert | Outcome | Time | Model steps | Cost | Changes | Refused | Paged human |", "|---|---|---|---|---|---|---|---|---|"]
+    out = ["| Trace | Mode | Alert | Outcome | Time | Model steps | Cost | Changes | Refused | Paged human |",
+           "|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
+        cost = "$0 (replay)" if r["replay"] else f"${r['cost']:.3f}"
         out.append(
-            f"| `{r['trace']}` | {r['alert']} | {r['outcome']} | {r['seconds']} s | {r['steps']} | ${r['cost']:.3f} | "
+            f"| `{r['trace']}` | {'replay' if r['replay'] else 'live'} | {r['alert']} | {r['outcome']} | {r['seconds']} s | "
+            f"{r['steps']} | {cost} | "
             f"{', '.join(r['changes']) or 'none'} | {', '.join(r['refused']) or 'none'} | {'yes' if r['paged'] else 'no'} |"
         )
     return "\n".join(out)

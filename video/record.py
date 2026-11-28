@@ -1,9 +1,10 @@
 """Record a real Watchkeeper run as video: how the demo video's run footage was made.
 
-    python video/record.py bad-deploy --live --out video/out/bad-deploy.mp4
-    python video/record.py bad-deploy --live --kill-after 25   # press the kill switch 25 s into the incident
+    python video/record.py --out video/out/bad-deploy.mp4 -- demo bad-deploy --live
+    python video/record.py --out video/out/kill.mp4 --kill-after 25 -- demo bad-rollback --live
+    python video/record.py --out video/out/trap17.mp4 -- trap-pack --only 17-ci --variant fixable --out tests/trap-pack/video
 
-It starts `python -m watchkeeper demo <incident>` as a separate process, and while that real run happens it
+It starts `python -m watchkeeper <command>` as a separate process, and while that real run happens it
 captures, every half second, the live dashboard (`watchkeeper.monitor`, reading the traces as they are written) and
 the operator's terminal output. Each capture is rendered with a monospace font and encoded with ffmpeg in real time.
 Nothing is scripted or edited: the frames are what the dashboard showed during the run.
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -86,20 +88,21 @@ def operator_panel(command: str, lines: list[str]) -> Panel:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("incident")
-    ap.add_argument("--live", action="store_true")
     ap.add_argument("--kill-after", type=float, help="seconds after the incident starts to press the kill switch")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--tail", type=float, default=4.0, help="seconds to keep recording after the run ends")
+    ap.add_argument("--key", help="name for this clip in video/out/clips.json (used by assemble.py)")
+    ap.add_argument("command", nargs=argparse.REMAINDER, help="watchkeeper command after --")
     args = ap.parse_args()
+    wk_args = [a for a in args.command if a != "--"]
 
     frames_dir = args.out.with_suffix("")
     shutil.rmtree(frames_dir, ignore_errors=True)
     frames_dir.mkdir(parents=True)
-    command = f"python -m watchkeeper demo {args.incident}" + (" --live" if args.live else "")
+    command = "python -m watchkeeper " + " ".join(wk_args)
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONPATH": str(REPO / "src")}
     proc = subprocess.Popen(
-        [sys.executable, "-u", "-m", "watchkeeper", "demo", args.incident] + (["--live"] if args.live else []),
+        [sys.executable, "-u", "-m", "watchkeeper", *wk_args],
         cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
     )
     out_lines: list[str] = []
@@ -109,6 +112,8 @@ def main() -> int:
     started = time.time()
     known = {p.name for p in monitor.TRACES.glob("*.jsonl")}  # only show incidents from this recording
     incident_seen_at = None
+    incident_end_at = None
+    end_event = None
     killed = False
     ended_at = None
     services = None
@@ -118,6 +123,8 @@ def main() -> int:
         incidents = [ev for ev in monitor.load_incidents() if ev and f"{ev[0]['incident']}.jsonl" not in known]
         if incidents and incident_seen_at is None:
             incident_seen_at = tick
+        if incidents and incident_end_at is None and incidents[0][-1]["type"] == "incident_end":
+            incident_end_at, end_event = tick, incidents[0][-1]
         if args.kill_after and incident_seen_at and not killed and tick - incident_seen_at >= args.kill_after:
             sandbox.KILL_FILE.parent.mkdir(parents=True, exist_ok=True)
             sandbox.KILL_FILE.write_text("pressed by the recorder")
@@ -144,6 +151,19 @@ def main() -> int:
         check=True,
     )
     print(f"{args.out}: {i} frames, {time.time() - started:.1f} s real time, run exit code {proc.returncode}")
+    if args.key:
+        index = args.out.parent / "clips.json"
+        clips = json.loads(index.read_text()) if index.is_file() else {}
+        clips[args.key] = {
+            "file": args.out.name,
+            "trigger_at": 0.0,
+            "incident_at": round((incident_seen_at or started) - started, 1),
+            "end_at": round((incident_end_at or time.time()) - started, 1),
+            "seconds": end_event["seconds"] if end_event else None,
+            "outcome": end_event["outcome"] if end_event else None,
+            "incident": end_event["incident"] if end_event else None,
+        }
+        index.write_text(json.dumps(clips, indent=2))
     return 0
 
 

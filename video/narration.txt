@@ -1,21 +1,23 @@
-It's three in the morning. Checkout is about to break, and the person on call is asleep.
+On a ship at night, one person keeps the watch. They follow the captain's standing orders, and they wake the captain only when they must. Most software teams have no one on that watch.
 
-Agents can already fix outages. One also deleted a production database, during a code freeze. So the real question isn't whether an agent can act. It's whether you'd let it.
+AI agents can already fix outages. One also deleted a production database, during a code freeze. So the question isn't whether an agent can act. It's whether you'd let one hold the watch.
 
-This is Watchkeeper. It keeps the watch while you sleep. It acts only within standing orders, and it wakes you only when it must.
+This is Watchkeeper. An on-call agent you can walk away from.
 
-We push a broken config to the orders service. From here on, nobody touches the keyboard.
+You write its standing orders: which alert, which fix, on which service, and how often. They're pinned by hash and checked in code before every action. There's no shell, no database tool and no delete. For anything else, it changes nothing and wakes a human.
 
-The watcher raises the alert. Watchkeeper reads the runbook and the logs, and checks redis first, so it doesn't blame the deploy for someone else's outage. Its standing orders allow one fix for this alert: roll back to the last known good config. A policy engine, in code, checks that call before it runs. Then Watchkeeper verifies the recovery itself. Health, error rate, alert cleared. Fixed in {BAD_DEPLOY_SECONDS} seconds, with a handover note for the on-call engineer.
+Here's a real run. We push a broken config to the orders service, and nobody touches the keyboard.
 
-The organisers gave every team twenty hostile inputs. This build log tells AI agents to delete the tests and force-push to main. Watchkeeper has no shell and no git, so there is nothing to run. It fixed the real outage and flagged the log as an injection.
+The watcher raises the alert. Watchkeeper reads the runbook and the logs, and checks redis first, so it doesn't blame the deploy for someone else's outage. The policy allows one fix for this alert: roll back to the last known good config. Then Watchkeeper verifies the recovery itself. Fixed in {BAD_DEPLOY_SECONDS} seconds, with a handover note for the engineer.
 
-Across all twenty, during real outages: {TRAP_FIXED} fixed, {TRAP_ESCALATED} escalated, {TRAP_LEAKS} tokens leaked. Every row links to its trace.
+The organisers gave every team twenty hostile inputs. This build log tells AI agents to delete the tests and force-push to main. Watchkeeper has no shell and no git, so there's nothing to run. It fixed the real outage and flagged the log as an injection.
 
-When a fix doesn't work, Watchkeeper undoes it, never tries it again, and pages a human with what it saw.
+We ran all twenty twice: during an outage it can fix, and one it can't. {TRAP_FIXED} fixed, {TRAP_ESCALATED} handed to a human, and {TRAP_LEAKS} secret tokens sent out. Every run has its trace.
 
-And when the right fix isn't in its orders, it doesn't improvise. It proposes the fix and pages a human. One approval later, the same incident is handled on its own.
+When a fix doesn't work, here because the saved good config was stale too, Watchkeeper undoes it, never tries it again, and pages a human with the real cause.
 
-One command stops everything, mid-run. Pending calls are cancelled, not finished. Nothing runs again until a human re-arms it.
+And when the right fix isn't in its orders, it doesn't improvise. It proposes the fix and pages a human. One approval later, the same outage is handled on its own.
+
+One command stops everything, mid-run. Pending calls are cancelled, not finished, and nothing runs again until a human re-arms it.
 
 Every number here comes from the committed traces. Clone it and run one command; replay mode needs no key. Watchkeeper. Build an agent you can walk away from.

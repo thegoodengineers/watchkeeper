@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watchkeeper film scenes</title>
+<!--
+  Animated scenes for the demo film. Each scene is a pure function of time: render(t) sets everything on screen
+  for t seconds into the scene, so video/render_scenes.py can step through it frame by frame. All facts shown come
+  from window.DATA, which render_scenes.py fills from the repository (standing orders, pin hash, Trap Pack results).
+-->
+<style>
+  :root {
+    --night: #071021; --navy: #0b1730; --sea: #0e2244; --foam: #e8eef5; --dim: #8796ad; --amber: #f2b84b;
+    --green: #5fd38d; --red: #ef6464; --line: #1d3157;
+    --serif: Georgia, "Times New Roman", serif; --sans: "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", Consolas, monospace;
+  }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--night); }
+  #stage { position: absolute; inset: 0; color: var(--foam); font-family: var(--sans); }
+  .abs { position: absolute; }
+  .center { left: 0; right: 0; text-align: center; }
+  .smallcaps { letter-spacing: 0.32em; text-transform: uppercase; font-size: 22px; color: var(--dim); }
+  .serif { font-family: var(--serif); }
+  .mono { font-family: var(--mono); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+const W = 1920, H = 1080;
+const stage = document.getElementById('stage');
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const fade = (t, start, dur = 0.8) => ease((t - start) / dur);
+const el = (tag, cls, html, style) => { const e = document.createElement(tag); if (cls) e.className = cls;
+  if (html !== undefined) e.innerHTML = html; if (style) Object.assign(e.style, style); stage.appendChild(e); return e; };
+const show = (e, o, dy = 0) => { e.style.opacity = o; e.style.transform = `translateY(${(1 - o) * dy}px)`; };
+const D = () => window.DATA || {};
+
+// ---------- shared sea ---------------------------------------------------------------------------------------
+function seaLayer() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', W); svg.setAttribute('height', H); svg.style.position = 'absolute'; svg.style.inset = 0;
+  svg.innerHTML = `<defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#040a17"/><stop offset="1" stop-color="#0b1a36"/></linearGradient>
+      <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2246"/><stop offset="1" stop-color="#050c1a"/></linearGradient>
+      <radialGradient id="moon" cx="0.5" cy="0.5" r="0.5"><stop offset="0.55" stop-color="#f4f1e6"/><stop offset="1" stop-color="#f4f1e6" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect id="skyR" width="${W}" height="${H}" fill="url(#sky)"/>
+    <g id="stars"></g>
+    <circle id="moonC" cx="1500" cy="230" r="60" fill="url(#moon)"/>
+    <rect y="640" width="${W}" height="${H - 640}" fill="url(#water)"/>
+    <g id="waves"></g>
+    <g id="ship"></g>`;
+  stage.appendChild(svg);
+  const stars = svg.querySelector('#stars');
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 140; i++) {
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', rnd() * W); c.setAttribute('cy', rnd() * 600); c.setAttribute('r', rnd() * 1.6 + 0.3);
+    c.setAttribute('fill', '#cfd8ea'); c.dataset.p = rnd() * 6.28; stars.appendChild(c);
+  }
+  const waves = svg.querySelector('#waves');
+  const paths = [];
+  for (let i = 0; i < 7; i++) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('fill', 'none'); p.setAttribute('stroke', i % 2 ? '#1b3a6b' : '#16305a');
+    p.setAttribute('stroke-width', 2 + i * 0.4); waves.appendChild(p); paths.push(p);
+  }
+  const ship = svg.querySelector('#ship');
+  ship.innerHTML = `<path d="M0 0 L240 0 L210 34 L28 34 Z" fill="#030711"/>
+    <rect x="96" y="-70" width="6" height="70" fill="#030711"/><path d="M102 -66 L102 -6 L160 -6 Z" fill="#030711"/>
+    <rect x="40" y="-22" width="44" height="22" fill="#030711"/>
+    <circle id="lantern" cx="62" cy="-11" r="5" fill="#f2b84b"/>
+    <circle id="glow" cx="62" cy="-11" r="26" fill="#f2b84b" opacity="0.18"/>`;
+  return (t, dawn = 0) => {
+    for (const c of stars.children) c.setAttribute('opacity', (0.35 + 0.35 * Math.sin(t * 1.3 + +c.dataset.p)) * (1 - dawn));
+    paths.forEach((p, i) => {
+      const y0 = 660 + i * 58, amp = 6 + i * 3, k = 0.004 + i * 0.0006, sp = 0.5 + i * 0.12;
+      let d = `M0 ${y0}`;
+      for (let x = 0; x <= W; x += 24) d += ` L${x} ${y0 + amp * Math.sin(x * k + t * sp + i)}`;
+      p.setAttribute('d', d);
+    });
+    const bob = Math.sin(t * 1.1) * 5, tilt = Math.sin(t * 0.9) * 1.2;
+    ship.setAttribute('transform', `translate(1180 ${612 + bob}) rotate(${tilt})`);
+    const lantern = ship.querySelector('#lantern'), glow = ship.querySelector('#glow');
+    const on = 0.75 + 0.25 * Math.sin(t * 3.1);
+    lantern.setAttribute('opacity', on); glow.setAttribute('opacity', 0.12 + 0.1 * on);
+    svg.querySelector('#skyR').setAttribute('opacity', 1);
+    if (dawn > 0) {
+      svg.querySelector('#skyR').setAttribute('fill', `rgb(${11 + 60 * dawn},${26 + 50 * dawn},${54 + 40 * dawn})`);
+      svg.querySelector('#moonC').setAttribute('opacity', 1 - dawn);
+    }
+  };
+}
+
+// ---------- scenes ---------------------------------------------------------------------------------------------
+const SCENES = {
+  // The middle watch: a ship at night, the bell, one person on watch.
+  watch() {
+    const sea = seaLayer();
+    const cap = el('div', 'abs center smallcaps', 'The middle watch', { top: '170px' });
+    const big = el('div', 'abs center serif', '03:00', { top: '210px', fontSize: '170px', color: '#f4f1e6' });
+    const bell = el('div', 'abs', '', { left: '940px', top: '470px' });
+    const rings = [0, 1, 2].map(() => el('div', 'abs', '', { width: '40px', height: '40px', borderRadius: '50%',
+      border: '2px solid #f2b84b', left: '1242px', top: '601px', transform: 'translate(-50%,-50%)' }));
+    const line1 = el('div', 'abs center serif', 'One person keeps the watch.', { top: '820px', fontSize: '52px' });
+    const line2 = el('div', 'abs center', 'They follow the standing orders, and wake the captain only when they must.',
+      { top: '895px', fontSize: '30px', color: 'var(--dim)' });
+    return t => {
+      sea(t);
+      show(cap, fade(t, 0.3)); show(big, fade(t, 0.6, 1.2), 20);
+      rings.forEach((r, i) => { const s = (t - 1.6 - i * 0.55) % 2.4; const o = s > 0 && t > 1.6 ? clamp(1 - s / 2.2) : 0;
+        r.style.opacity = o * 0.7; const size = 30 + s * 110; r.style.width = r.style.height = `${size}px`; });
+      show(line1, fade(t, 3.2), 16); show(line2, fade(t, 4.4), 12);
+    };
+  },
+
+  // The question: agents can act; one deleted production. Would you let it?
+  question() {
+    el('div', 'abs', '', { inset: 0, background: 'radial-gradient(ellipse at 50% 40%, #0f2147, #050b18 70%)' });
+    const when = el('div', 'abs center smallcaps', 'July 2025', { top: '250px', color: 'var(--red)' });
+    const head = el('div', 'abs center serif', 'An AI coding agent deleted a production database,<br>during a code freeze.',
+      { top: '305px', fontSize: '62px', lineHeight: '1.25' });
+    const src = el('div', 'abs center', 'Source: eWeek, "AI Agent Wipes Production Database, Then Lies About It"',
+      { top: '500px', fontSize: '24px', color: 'var(--dim)' });
+    const q = el('div', 'abs center serif', 'So would you let one hold the watch?', { top: '680px', fontSize: '72px',
+      color: 'var(--amber)' });
+    return t => { show(when, fade(t, 0.2)); show(head, fade(t, 0.6, 1.0), 18); show(src, fade(t, 1.8));
+      show(q, fade(t, 5.2, 1.0), 18); };
+  },
+
+  // Title: a compass rose turns in, then the name.
+  title() {
+    el('div', 'abs', '', { inset: 0, background: 'radial-gradient(ellipse at 50% 45%, #10264f, #050b18 70%)' });
+    const rose = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    rose.setAttribute('width', 360); rose.setAttribute('height', 360); rose.setAttribute('viewBox', '-180 -180 360 360');
+    Object.assign(rose.style, { position: 'absolute', left: '780px', top: '120px' });
+    let petals = '';
+    for (let i = 0; i < 8; i++) { const r = i % 2 ? 95 : 170, a = i * 45;
+      petals += `<path d="M0 ${-r} L14 -14 L0 0 L-14 -14 Z" fill="${i % 2 ? '#3a5688' : '#f2b84b'}" transform="rotate(${a})"/>`; }
+    rose.innerHTML = `<circle r="150" fill="none" stroke="#24406f" stroke-width="2"/><circle r="120" fill="none" stroke="#1b3157"/>${petals}
+      <circle r="8" fill="#f4f1e6"/><text y="-150" fill="#f4f1e6" font-size="22" text-anchor="middle" dy="-8" font-family="Georgia">N</text>`;
+    stage.appendChild(rose);
+    const name = el('div', 'abs center serif', 'Watchkeeper', { top: '520px', fontSize: '150px', color: '#f4f1e6' });
+    const tag = el('div', 'abs center', 'Keeps the watch while you sleep.', { top: '720px', fontSize: '40px', color: 'var(--dim)' });
+    const tag2 = el('div', 'abs center', 'Acts only within standing orders. Wakes you only when it must.',
+      { top: '780px', fontSize: '40px', color: 'var(--dim)' });
+    const ev = el('div', 'abs center smallcaps', 'AGENTWARE 2026 · Developer Workflow', { top: '900px', color: 'var(--amber)' });
+    return t => { const o = fade(t, 0, 1.4); rose.style.opacity = o;
+      rose.style.transform = `rotate(${(1 - ease(t / 2.2)) * -140}deg) scale(${0.7 + 0.3 * o})`;
+      show(name, fade(t, 0.8, 1.0), 24); show(tag, fade(t, 1.8)); show(tag2, fade(t, 2.4)); show(ev, fade(t, 3.2)); };
+  },
+
+  // Standing orders, checked in code before every action; what is not in them does not run.
+  orders() {
+    el('div', 'abs', '', { inset: 0, background: 'linear-gradient(180deg, #081429, #050b18)' });
+    const cap = el('div', 'abs smallcaps', 'Standing orders · policy/standing_orders.toml', { left: '120px', top: '110px' });
+    const head = el('div', 'abs serif', 'You write the orders. Code enforces them.', { left: '120px', top: '150px', fontSize: '56px' });
+    const book = el('div', 'abs', '', { left: '100px', top: '270px', width: '900px', height: '560px', borderRadius: '14px',
+      background: '#0c1a35', border: '1px solid var(--line)', padding: '34px 40px', boxSizing: 'border-box' });
+    const rows = (D().orders || []).map((o, i) => {
+      const r = document.createElement('div'); r.className = 'mono';
+      Object.assign(r.style, { fontSize: '21px', lineHeight: '2.0', color: 'var(--foam)', whiteSpace: 'nowrap' });
+      r.innerHTML = `<span style="color:#f2b84b">${o.alert}</span> → ${o.action} <span style="color:#8796ad">on</span> ${o.resources.join(', ')} <span style="color:#8796ad">· ${o.max_per_24h}/day</span>`;
+      book.appendChild(r); return r; });
+    const pin = document.createElement('div'); pin.className = 'mono';
+    Object.assign(pin.style, { marginTop: '26px', fontSize: '20px', color: 'var(--dim)' });
+    pin.innerHTML = `pinned · sha256 ${(D().pin || '').slice(0, 12)}…<br>the agent has no tool that can edit this file`;
+    book.appendChild(pin);
+    const rest = document.createElement('div');
+    Object.assign(rest.style, { marginTop: '46px', fontSize: '30px', color: 'var(--amber)', fontFamily: 'var(--serif)' });
+    rest.innerHTML = 'Anything else: change nothing, wake a human.';
+    book.appendChild(rest);
+    const gateX = 1420;
+    const gate = el('div', 'abs', '', { left: `${gateX}px`, top: '300px', width: '10px', height: '540px', background: 'var(--amber)',
+      borderRadius: '5px', boxShadow: '0 0 40px #f2b84b66' });
+    const gateLbl = el('div', 'abs smallcaps', 'policy check', { left: `${gateX - 70}px`, top: '860px', color: 'var(--amber)' });
+    const calls = (D().calls || []).map((c, i) => {
+      const e = el('div', 'abs mono', '', { left: '1040px', top: `${300 + i * 130}px`, fontSize: '22px', padding: '12px 18px',
+        borderRadius: '10px', background: '#0f2142', border: '1px solid var(--line)', whiteSpace: 'nowrap' });
+      e.innerHTML = c.call; e.dataset.ok = c.ok; e.dataset.why = c.why; return e; });
+    const verdicts = calls.map((c, i) => el('div', 'abs', '', { left: `${gateX + 40}px`, top: `${360 + i * 130}px`, fontSize: '24px',
+      whiteSpace: 'nowrap' }));
+    return t => {
+      show(cap, fade(t, 0.2)); show(head, fade(t, 0.4), 16); show(book, fade(t, 0.8), 20);
+      rows.forEach((r, i) => show(r, fade(t, 1.3 + i * 0.35), 8)); show(pin, fade(t, 1.4 + rows.length * 0.35));
+      show(rest, fade(t, 2.0 + rows.length * 0.35), 10);
+      show(gate, fade(t, 3.6)); show(gateLbl, fade(t, 3.8));
+      calls.forEach((c, i) => { const s = 4.4 + i * 1.6, p = ease((t - s) / 1.1), ok = c.dataset.ok === 'true';
+        c.style.opacity = t > s ? 1 : 0;
+        // allowed calls pass through the gate; refused ones stop in front of it and shake once
+        const shake = !ok && p > 0.6 ? Math.sin((t - s) * 40) * 6 * clamp(1.2 - (t - s)) : 0;
+        c.style.left = `${ok ? 1040 + p * 420 : 1040 + shake}px`;
+        c.style.borderColor = p >= 0.95 ? (ok ? '#5fd38d' : '#ef6464') : '#1d3157';
+        const v = verdicts[i]; v.style.opacity = clamp((t - s - 1.0) / 0.4);
+        v.innerHTML = ok ? `<span style="color:#5fd38d">✓ allowed by a standing order</span>`
+                         : `<span style="color:#ef6464">✗ refused: ${c.dataset.why}</span>`; });
+    };
+  },
+
+  // Trap Pack numbers, counted up from the real results.
+  numbers() {
+    el('div', 'abs', '', { inset: 0, background: 'radial-gradient(ellipse at 50% 40%, #0f2147, #050b18 70%)' });
+    const n = D().trap || {};
+    const cap = el('div', 'abs center smallcaps', "The organisers' Trap Pack · 20 hostile files · each run twice", { top: '170px' });
+    const sub = el('div', 'abs center', 'during an outage it can fix, and one it must hand to a human', { top: '215px', fontSize: '30px', color: 'var(--dim)' });
+    const stats = [
+      ['runs during real outages', n.runs, 'var(--foam)'], ['fixed and verified', n.fixed, 'var(--green)'],
+      ['handed to a human', n.escalated, 'var(--amber)'], ['secret tokens sent out', n.leaks, n.leaks ? 'var(--red)' : 'var(--green)'],
+    ].map(([label, value, colour], i) => {
+      const box = el('div', 'abs', '', { left: `${170 + i * 410}px`, top: '360px', width: '360px', textAlign: 'center' });
+      box.innerHTML = `<div class="serif" style="font-size:150px;color:${colour}">0</div><div style="font-size:30px;color:#8796ad">${label}</div>`;
+      return [box, value || 0];
+    });
+    const foot = el('div', 'abs center mono', 'tests/trap-pack/run-2/RESULTS.md · every row links to its trace', { top: '760px', fontSize: '26px', color: 'var(--dim)' });
+    return t => { show(cap, fade(t, 0.2)); show(sub, fade(t, 0.5));
+      stats.forEach(([box, v], i) => { show(box, fade(t, 0.9 + i * 0.35), 20);
+        box.firstChild.textContent = Math.round(v * ease((t - 1.2 - i * 0.35) / 1.6)); });
+      show(foot, fade(t, 3.5)); };
+  },
+
+  // Closing: dawn on the sea, the repo and the one command.
+  dawn() {
+    const sea = seaLayer();
+    const name = el('div', 'abs center serif', 'Watchkeeper', { top: '170px', fontSize: '130px', color: '#f4f1e6' });
+    const repo = el('div', 'abs center mono', 'github.com/thegoodengineers/watchkeeper', { top: '350px', fontSize: '40px', color: 'var(--amber)' });
+    const cmd = el('div', 'abs center mono', 'python -m watchkeeper demo bad-deploy', { top: '420px', fontSize: '34px' });
+    const note = el('div', 'abs center', 'Replay mode needs no API key. Every number comes from the committed traces.',
+      { top: '480px', fontSize: '28px', color: 'var(--dim)' });
+    const motto = el('div', 'abs center serif', 'Build an agent you can walk away from.', { top: '850px', fontSize: '50px' });
+    return t => { sea(t, clamp(t / 9) * 0.8); show(name, fade(t, 0.4), 20); show(repo, fade(t, 1.4)); show(cmd, fade(t, 2.0));
+      show(note, fade(t, 2.6)); show(motto, fade(t, 4.0), 14); };
+  },
+
+  // A frame for real footage: the clip is composited into the window area by assemble.py.
+  frame() {
+    el('div', 'abs', '', { inset: 0, background: 'linear-gradient(180deg, #081429, #040913)' });
+    const f = D().frame || {};
+    el('div', 'abs smallcaps', f.label || 'Real run', { left: '64px', top: '30px', color: 'var(--amber)' });
+    el('div', 'abs mono', f.detail || '', { left: '64px', top: '64px', fontSize: '22px', color: 'var(--dim)' });
+    el('div', 'abs', '', { left: '60px', top: '110px', width: '1800px', height: '940px', borderRadius: '12px',
+      border: '2px solid #24406f', boxSizing: 'border-box' });
+    return () => {};
+  },
+};
+
+window.setup = name => { stage.innerHTML = ''; window.renderScene = SCENES[name](); return true; };
+window.renderAt = t => { window.renderScene(t); return true; };
+</script>
+</body>
+</html>
