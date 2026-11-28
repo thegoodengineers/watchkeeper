@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Keeps the watch while you sleep: acts only within standing orders, wakes you only when it must."
 requires-python = ">=3.11"
 license = "MIT"
-dependencies = ["anthropic>=1.15", "rich>=13"]
+dependencies = ["anthropic>=1.15,<3", "rich>=13"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

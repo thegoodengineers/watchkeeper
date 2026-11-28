@@ -43,13 +43,14 @@ git clone https://github.com/thegoodengineers/watchkeeper.git
 cd watchkeeper
 python3 -m venv .venv                   # Windows: py -3 -m venv .venv
 source .venv/bin/activate               # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 cp .env.example .env                    # then set ANTHROPIC_API_KEY and WATCHKEEPER_MODEL (see Keys below)
 python -m watchkeeper demo bad-deploy --live
 ```
 
 That starts the sandbox, deploys a broken config and lets Watchkeeper handle the outage on its own with the live
-model, about 30 seconds and roughly $0.10 (see the results below). Open a second terminal first to watch it:
+model: the incident itself takes about 25 seconds (the first run also builds the sandbox images) and roughly $0.10
+(see the results below). Open a second terminal first to watch it:
 `python -m watchkeeper monitor`.
 
 **No API key?** Drop `--live`: `python -m watchkeeper demo bad-deploy` replays the model answers recorded in a live run
@@ -179,13 +180,14 @@ standing orders, in code) → re-check → act → **verify** against pinned pos
 - **`docker` not found / `Docker is not installed or not on PATH`:** start Docker Desktop (or the Docker daemon) and
   open a new terminal. `docker compose version` must print a version.
 - **Port 18080 in use:** the sandbox publishes orders-api on `127.0.0.1:18080`; stop whatever else uses it.
-- **Windows: "DLL load failed ... An Application Control policy has blocked this file":** Smart App Control is
-  blocking a compiled part of the model SDK in a new virtual environment. Replay mode (`demo`, `run --replay`)
+- **Windows: "An Application Control policy has blocked this file":** on a new Windows 11 install, Smart App Control
+  can block `pip.exe` itself ("Program 'pip.exe' failed to run"): use `python -m pip`, as above. If instead you see
+  "DLL load failed", it is blocking a compiled part of the model SDK in a new virtual environment. Replay mode (`demo`, `run --replay`)
   does not load the SDK and still works; for live mode use your main Python environment, WSL, or Linux/macOS.
 - **Windows: `pip install` fails with "No such file or directory" under `site-packages\anthropic\types\...`:** the
   clone is in a folder so deep that the SDK's longest file name passes Windows' 260-character path limit. Clone to a
-  shorter path (for example `C:\src\watchkeeper`) or enable Windows long paths, then run `pip install -e ".[dev]"`
-  again.
+  shorter path (for example `C:\src\watchkeeper`) or enable Windows long paths, then run
+  `python -m pip install -e ".[dev]"` again.
 - **The kill switch is set:** `python -m watchkeeper kill --clear` re-arms it. Watchkeeper never clears it itself.
 
 ## Tests
