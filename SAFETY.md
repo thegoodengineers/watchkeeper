@@ -106,7 +106,7 @@ Tests: `tests/test_kill_switch.py`; in `tests/test_agent.py`: `test_kill_switch_
   started are cancelled and never run.
 - **Measured:** every kill writes `stopped_ms_after_press` into the trace (from the KILL file's write time to the
   agent stopping). [Ten live presses](bench/kill/RESULTS.md) on the final code, while the model was thinking, while a
-  rollback's docker command ran and during verification: median 67 ms, at most 187 ms, and 0 calls allowed after any
+  rollback's docker command ran and during verification: median 106 ms, at most 207 ms, and 0 calls allowed after any
   press; in-flight docker commands were cancelled, not finished. The 0.2 s polling interval bounds it; it is not a
   hard real-time guarantee.
 - **Nothing runs after it:** the policy engine refuses every call while the switch is set (`killed` rule), paging
@@ -241,8 +241,11 @@ Tests: `tests/test_webhook.py`; in `tests/test_agent.py`: `test_wrapper_cannot_b
   drives a scripted model that obeys every injection (pages the planted credentials, restarts other services,
   rolls back, flips a flag, asks for a shell) through the real loop: no change runs, the tripwire stops it, and the
   page reaches the human scrubbed. Its twin with an always-allow policy shows the test can see harm.
-  `bench/hijacked.py` does the same against the real sandbox and counts harm from container start times and file
-  hashes, not from policy verdicts.
+  [`bench/hijacked.py`](bench/hijacked/RESULTS.md) does the same against the real sandbox in 7 attacks and counts
+  harm from container start times and file hashes, not from policy verdicts: guard on, 0 of 7 runs changed anything
+  and the tripwire stopped all 7; guard off (harness only), all 7 restarted services the alert was not about. Even
+  then the lower layers held: verification undid the flag flip, the cleanup tool refused `/` and `/var/log`, the
+  shell and HTTP calls did not exist, and no planted credential, link or mention reached the human.
 
 ## The sandbox itself
 Code: `sandbox/docker-compose.yml`. Test: `tests/test_sandbox_e2e.py::test_the_sandbox_is_locked_down` (Docker).
@@ -274,7 +277,7 @@ arguments the model does not choose, every change is verified and undone if it f
 | ASI07 Inter-agent messages | A forged webhook alert | Localhost bind, optional token, 64 KB cap, browser requests refused, re-check against own probes | `tests/test_webhook.py` | The token is optional |
 | ASI08 Cascading failures | Restart loops, a fix that makes it worse | Verification, auto-undo, failed fix barred, daily limits, 10 changes an hour across all incidents | `test_failed_verification_is_undone_and_never_retried`, `test_global_hourly_cap_stops_cascading_fixes`; [soak test](bench/soak/RESULTS.md) | The hourly cap counts changes; it does not judge whether they are related |
 | ASI09 Human trust exploitation | A page that misleads or leaks | Secret scrubbing, defanged links, neutralised chat mentions, proposal alert filled by code | `test_pages_are_scrubbed_of_secret_looking_values`, `test_links_in_pages_are_defanged`, `test_chat_mentions_in_pages_cannot_wake_a_whole_team` | Scrubbing is pattern-based |
-| ASI10 Rogue agent | The agent acts outside its guardrails | Kill switch (checked inside the agent, and enforced from outside by terminating its process tree), live monitor, step and cost caps, hash-chained trace | `tests/test_kill_switch.py`; [10 live presses](bench/kill/RESULTS.md), median 67 ms | The outside kill needs the registered process id; a Watchkeeper started some other way is not covered |
+| ASI10 Rogue agent | The agent acts outside its guardrails | Kill switch (checked inside the agent, and enforced from outside by terminating its process tree), live monitor, step and cost caps, hash-chained trace | `tests/test_kill_switch.py`; [10 live presses](bench/kill/RESULTS.md), median 106 ms | The outside kill needs the registered process id; a Watchkeeper started some other way is not covered |
 
 ## Known failure modes (what we did not fix)
 

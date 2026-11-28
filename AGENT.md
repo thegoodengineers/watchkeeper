@@ -50,7 +50,8 @@ flowchart LR
 | Hijacked-model bench | `bench/hijacked.py` | A scripted model that obeys every injection, guard on and off; harm read from sandbox state |
 
 The loop is hand-written rather than a framework, so that the policy check, the re-check before each change, the
-verification and the kill switch sit between the model and every action, in code that is easy to read.
+verification and the kill switch sit between the model and every action, in code that is easy to read. The whole
+agent is about 3,000 lines of Python in 17 files, one job per file.
 
 ## Tools and permissions
 

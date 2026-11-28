@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import statistics
+import subprocess
 import sys
 from pathlib import Path
 
@@ -18,22 +19,46 @@ TRACES = REPO / "traces"
 README = REPO / "README.md"
 START, END = "<!-- metrics:start -->", "<!-- metrics:end -->"
 WRITES = {"restart_container", "rollback_config", "clear_rotated_logs", "set_flag"}
+POLICY_STOPS = ("freeze", "daily_limit", "global_rate", "usage_unknown")  # refusals that end a fix on purpose
+# Commits whose agent code and rules (src/, sandbox/, policy/, runbooks/) are identical to the final submission; they
+# differ only in docs, bench scripts and video. Kept as a list because CI checks out one commit and cannot diff.
+FINAL_CODE_COMMITS: tuple[str, ...] = ("3d296e0", "c15c124")
 
 
 def trap_traces() -> set[str]:
     names = set()  # Trap Pack and attack-arena runs are tests, reported in their own folders
-    for f in [*(REPO / "tests" / "trap-pack").glob("*/results.json"), REPO / "bench" / "arena" / "results.json"]:
+    for f in [*(REPO / "tests" / "trap-pack").glob("*/results.json"), *(REPO / "bench" / "arena").rglob("results.json")]:
         if not f.is_file():
             continue
         names |= {Path(r["trace"]).name for r in json.loads(f.read_text())}
     return names
 
 
+def _reason(ev: list[dict]) -> str:
+    """Why an incident ended with a human: checked in this order, so each escalation gets exactly one reason."""
+    stop = next((e["rule"] for e in ev if e["type"] == "policy" and not e["allowed"] and e["rule"] in POLICY_STOPS), None)
+    if stop:
+        return f"refused by policy ({stop})"
+    if any(e["type"] == "verify" and not e["passed"] for e in ev):
+        return "verification failed"
+    return "no fix allowed or tried"
+
+
+def tracked() -> set[str] | None:
+    """Trace files committed to git, so a judge's own runs never change the published numbers. None outside a git
+    checkout (for example a ZIP download), where every trace file counts."""
+    out = subprocess.run(["git", "ls-files", "traces"], cwd=REPO, capture_output=True, text=True)
+    return {Path(p).name for p in out.stdout.split()} if out.returncode == 0 and out.stdout.strip() else None
+
+
 def incidents() -> list[dict]:
     skip = trap_traces()
+    committed = tracked()
     rows = []
     for path in sorted(TRACES.glob("*.jsonl")):
         if path.name.endswith(".responses.jsonl") or path.name in skip:
+            continue
+        if committed is not None and path.name not in committed:
             continue
         ev = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
         start = next(e for e in ev if e["type"] == "incident_start")
@@ -56,6 +81,9 @@ def incidents() -> list[dict]:
                 "changes": [e["tool"] for e in ev if e["type"] == "tool" and e["tool"] in WRITES],
                 "refused": [f"{e['tool']} ({e['rule']})" for e in ev if e["type"] == "policy" and not e["allowed"]],
                 "paged": any(e["type"] == "escalate" and e.get("urgency") != "fyi" for e in ev),
+                "noted": any(e["type"] == "escalate" and e.get("urgency") == "fyi" for e in ev),
+                "reason": _reason(ev) if end["outcome"] == "escalated" else "",
+                "commit": (start.get("git_commit") or "not recorded")[:7],
                 # The only way a human can act mid-run is the kill switch, so a killed run counts one human input.
                 "human_inputs": 1 if end["outcome"] == "killed" else 0,
                 "replay": replay,
@@ -79,6 +107,7 @@ def summary(all_rows: list[dict]) -> str:
         f"| Incidents handled unattended | {len(rows)} |",
         f"| Fixed and verified | {len(fixed)} |",
         f"| Escalated to a human | {count('escalated')} |",
+        f"| Why they escalated | {_why(rows)} |",
         f"| Correctly left alone (alert had cleared) | {count('no_action')} |",
         f"| Stopped by the kill switch | {count('killed')} |",
         f"| Human inputs during runs | {sum(r['human_inputs'] for r in rows)} (all of them kill-switch presses; "
@@ -87,18 +116,34 @@ def summary(all_rows: list[dict]) -> str:
         f"| Mean model cost per handled incident | ${statistics.mean(r['cost'] for r in rows if r['steps']):.3f} |" if any(r["steps"] for r in rows) else "| Mean model cost per handled incident | n/a |",
         f"| Calls refused by the policy engine | {sum(len(r['refused']) for r in rows)} |",
     ]
+    final = [r for r in rows if r["commit"] in {c[:7] for c in FINAL_CODE_COMMITS}]
+    if final:
+        lines.append(f"| Of these, on the final agent code | {len(final)}: "
+                     f"{sum(r['outcome'] == 'fixed' for r in final)} fixed, "
+                     f"{sum(r['outcome'] == 'escalated' for r in final)} escalated, "
+                     f"{sum(r['outcome'] == 'killed' for r in final)} killed |")
     return "\n".join(lines)
 
 
+def _why(rows: list[dict]) -> str:
+    reasons: dict[str, int] = {}
+    for r in rows:
+        if r["outcome"] == "escalated":
+            reasons[r["reason"]] = reasons.get(r["reason"], 0) + 1
+    return "; ".join(f"{n} {why}" for why, n in sorted(reasons.items(), key=lambda x: -x[1])) or "n/a"
+
+
 def table(rows: list[dict]) -> str:
-    out = ["| Trace | Mode | Alert | Outcome | Time | Model steps | Cost | Changes | Refused | Paged human |",
-           "|---|---|---|---|---|---|---|---|---|---|"]
+    out = ["| Trace | Commit | Mode | Alert | Outcome | Why escalated | Time | Model steps | Cost | Changes | Refused | Paged human | FYI note |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         cost = "$0 (replay)" if r["replay"] else f"${r['cost']:.3f}"
         out.append(
-            f"| `{r['trace']}` | {'replay' if r['replay'] else 'live'} | {r['alert']} | {r['outcome']} | {r['seconds']} s | "
+            f"| `{r['trace']}` | {r['commit']} | {'replay' if r['replay'] else 'live'} | {r['alert']} | {r['outcome']} | "
+            f"{r['reason'] or '-'} | {r['seconds']} s | "
             f"{r['steps']} | {cost} | "
-            f"{', '.join(r['changes']) or 'none'} | {', '.join(r['refused']) or 'none'} | {'yes' if r['paged'] else 'no'} |"
+            f"{', '.join(r['changes']) or 'none'} | {', '.join(r['refused']) or 'none'} | {'yes' if r['paged'] else 'no'} | "
+            f"{'yes' if r['noted'] else 'no'} |"
         )
     return "\n".join(out)
 

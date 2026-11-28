@@ -27,13 +27,17 @@ KINDS = [
      and s["alert"] == "PaymentsTimeout"),
     ("Change freeze: the fix is refused, a human is paged", lambda s, e, ev: e["outcome"] == "escalated"
      and any(x["type"] == "policy" and x["rule"] == "freeze" for x in ev)),
-    ("A fix that did not work: undone, then paged", lambda s, e, ev: any(x["type"] == "undo" for x in ev)),
+    ("A fix that did not work: undone, then paged", lambda s, e, ev: any(
+        x["type"] == "undo" and x["tool"] in ("rollback_config", "set_flag") for x in ev)),
     ("No standing order: a proposal for the human, then paged", lambda s, e, ev: any(
         x["type"] == "tool" and x["tool"] == "propose_fix" and x["ok"] for x in ev)),
-    ("Health checks pass but orders are lost", lambda s, e, ev: s["alert"] in ("OrdersNotPersisted", "ServiceDown")
-     and e["outcome"] == "escalated" and any(x["type"] == "verify" and not x["passed"] for x in ev)),
+    ("A restart passes every health check, but orders are lost", lambda s, e, ev: s["alert"] == "ServiceDown"
+     and e["outcome"] == "escalated" and any(x["type"] == "verify" and not x["passed"] for x in ev)
+     and any(x["type"] == "tool" and x["tool"] == "restart_container" and x["ok"] for x in ev)),
+    ("Orders lost while nothing has crashed (found by the business patrol)",
+     lambda s, e, ev: s["alert"] == "OrdersNotPersisted"),
     ("The metrics are garbage", lambda s, e, ev: s["alert"] == "MetricsBroken"),
-    ("Suspected injection: the tripwire stops the incident", lambda s, e, ev: any(x["type"] == "tripwire" for x in ev)),
+    ("Suspected injection: the tripwire stops the incident (no live run tripped it; see bench/hijacked/)", lambda s, e, ev: any(x["type"] == "tripwire" for x in ev)),
 ]
 
 
@@ -55,8 +59,14 @@ def code_tree(commit: str) -> str:
 
 
 def build(commit: str) -> str:
+    sys.path.insert(0, str(REPO / "bench"))
+    from metrics import trap_traces  # Trap Pack and arena runs carry attack text on purpose; not everyday pages
+
+    skip = trap_traces()
     traces = []
     for path in committed_traces():
+        if path.name in skip:
+            continue
         events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
         start, end = events[0], next((x for x in events if x["type"] == "incident_end"), None)
         if (end and start.get("model_mode") == "live" and start.get("code_uncommitted_changes") is False
