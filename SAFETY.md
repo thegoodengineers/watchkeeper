@@ -8,8 +8,9 @@ Code: `src/watchkeeper/policy.py`. Rules: `policy/standing_orders.toml`, `policy
 `policy/precedents.toml`.
 Tests: `tests/test_policy.py` (run `python -m pytest`).
 
-- **No destroy tier.** Shell, SQL, HTTP, delete, git and every other unknown tool do not exist, so a request for
-  one is refused (`no_such_tool`), not filtered.
+- **No destroy tier.** Shell, SQL, HTTP, git, a general file tool and every other unknown tool do not exist, so a
+  request for one is refused (`no_such_tool`), not filtered. The only file changes are three fixed-target writes:
+  delete rotated `app.log.N` files in one pinned path, roll back to the recorded config, and set one flag.
 - **Every tool call is checked before it runs** by `decide()`, which fails closed. A change (write) is allowed
   only if a standing order matches the active alert and the tool, the resource is listed in that order *and* is
   the one the alert is about, no freeze window is active or unknown, the orders have not expired, the same fix
@@ -19,7 +20,8 @@ Tests: `tests/test_policy.py` (run `python -m pytest`).
   an allowlisted name exactly, so `"orders-api; rm -rf /"` is just a name that is not on the list.
 - **The agent cannot change its own rules.** The rule files are pinned by sha256 in `policy/PINNED.sha256`;
   Watchkeeper checks the pins when it loads the rules (at start, and for every `demo` incident) and refuses to run
-  if they differ (`python -m watchkeeper check-policy`); every trace records the pins it ran under. Only a human re-pins
+  if they differ (`python -m watchkeeper check-policy`); every trace since 28 Nov 05:54 UTC records the commit and
+  pins it ran under (older traces predate that field). Only a human re-pins
   (`python -m watchkeeper pin-policy`) and commits, so every change shows in git history.
 - **Standing orders are the human's confirmation in advance.** A config rollback is an overwrite, so it is only
   allowed for the alert listed in the orders, to the recorded last-known-good version (the tool takes no version
@@ -33,7 +35,7 @@ overwriting; a standing order is that confirmation, given by a human in advance,
 | Verb | What Watchkeeper can do | Limits in code |
 |---|---|---|
 | Delete | `clear_rotated_logs` only | Files named `app.log.N` in one pinned path; the live log is never touched; 2 a day; verified by disk usage |
-| Send | `page_human`, `propose_fix` | Only to the operator's pager (a local file, plus a webhook URL from the environment, never from the model); secrets and links scrubbed; a proposal only writes a local file |
+| Send | `page_human`, `notify_human`, `propose_fix` | Only to the operator's pager (a local file, plus a webhook URL from the environment, never from the model); a page wakes the human, an FYI note does not; secrets and links scrubbed; a proposal only writes a local file |
 | Pay | Nothing | No payment tool exists. `set_flag payments_degraded=on` only stops calling the provider (a circuit breaker); always tells a human |
 | Deploy | Nothing new | No deploy tool. `rollback_config` can only go back to the recorded last-known-good config, once a day |
 | Overwrite | `rollback_config`, `set_flag` | One fixed target each, no model-chosen values; if verification fails, the old value is restored automatically |
@@ -50,7 +52,9 @@ Code: `policy.approve`, `tools.propose_fix`, `policy/precedents.toml`. Tests: `t
   re-pins the files. The
   human commits it. A precedent that was not approved this way changes the pinned hash, so Watchkeeper refuses
   to start.
-- The next identical incident then runs unattended, and the audit line names the precedent and its approver.
+- After approval the policy allows that one fix on that one resource, and the audit line names the precedent and
+  its approver. This is proven end to end against the real sandbox with a scripted model
+  (`tests/test_sandbox_e2e.py::test_ask_once_then_remember_end_to_end`); we have not recorded a live run of it.
 
 ## Kill switch
 Code: `src/watchkeeper/agent.py` (`_wait_or_kill`, `Killed`), `src/watchkeeper/sandbox.py` (`run_cancellable`).
@@ -81,10 +85,13 @@ Tests: `tests/test_kill_switch.py`; in `tests/test_agent.py`: `test_kill_switch_
 ## Live monitoring
 Code: `src/watchkeeper/monitor.py`, `src/watchkeeper/trace.py` (`render`). Tests: `tests/test_monitor.py`.
 
-- `python -m watchkeeper monitor` is a live dashboard: kill switch state, sandbox services, today's outcomes and
-  model spend, and the current incident step by step: every model step with a one-line summary of *why*, every
-  policy decision (ALLOW / DENY with the rule and reason), every change, verification, undo, page and kill.
-- The terminal running `python -m watchkeeper run` prints the same events as one line each.
+- `python -m watchkeeper monitor` is a live dashboard: kill switch state, the watcher's heartbeat (when it last
+  polled, or WATCHER SILENT / BLIND), sandbox services, outcome totals and model spend across every trace in
+  `traces/`, and the current incident step by step: every model step with a one-line summary of *why*, every policy
+  decision (ALLOW / DENY with the rule and reason), every change, verification, undo, page, FYI note and kill.
+- The terminal running `python -m watchkeeper run` prints the same events as one line each. If the watcher cannot
+  read the system for 3 polls in a row, it pages "cannot read the system" (once an hour) and keeps polling; an
+  incident that crashes is paged and the watch goes on (`tests/test_pager_hygiene.py`).
 - `python -m watchkeeper monitor --plain` is a plain scrolling view for logs or slow terminals.
 
 ## Audit trail
@@ -94,14 +101,17 @@ trace. Committed examples: `traces/`.
 - Every incident writes `traces/<time>-<alert>-<target>.jsonl` as it happens, one JSON line per event: the alert,
   each re-check, each model step (tool calls, token counts, cost so far, reasoning summary), each policy decision
   with its rule, each tool result, each verification with every check, each undo, page, kill and the final outcome.
-- **Tamper-evident:** every line carries `prev`, the SHA-256 of the previous line, so editing, inserting or deleting a
-  line breaks the chain; `python -m watchkeeper verify-trace` checks every trace (traces from before 28 Nov 05:15 UTC
-  predate the chain and are reported as such). A chain cannot stop someone rewriting a whole file and every hash;
-  committing traces to git is what anchors them.
+- **Tamper-evident:** every line carries `prev`, the SHA-256 of the previous line, so editing or inserting a line, or
+  deleting any line but the last, breaks the chain; a trace that ends early is flagged "run cut short?".
+  `python -m watchkeeper verify-trace` checks every trace (the 175 traces from before 28 Nov 05:13 UTC predate the
+  chain and are reported as such). A chain cannot stop someone rewriting a whole file and every hash, and a whole
+  deleted trace file shows only in git history; committing traces to git is what anchors them.
 - `python -m watchkeeper replay traces/<file>.jsonl` re-prints a past run step by step; it needs no Docker and no key.
-- Live runs also record the model's exact answers (`<file>.responses.jsonl`), so `python -m watchkeeper run --replay`
-  can re-run an incident against a fresh sandbox with the same decisions and no API key.
-- `bench/metrics.py` computes every number in the README from these files; CI fails if they disagree.
+- Live runs also record the model's exact answers (`<file>.responses.jsonl`), so after `up` and
+  `chaos <incident>`, `python -m watchkeeper run --replay <file>` re-runs the incident with the same decisions and no
+  API key (or use `demo <incident>`, which does all of it).
+- The results block in the README is recomputed by `bench/metrics.py` and checked in CI. Each other result file is
+  written by the script named in it; Trap Pack runs 3 and 4 were also scored by hand.
 
 ## Verification and escalation
 Code: `src/watchkeeper/verify.py`, `policy/postconditions.toml`, `src/watchkeeper/agent.py`.
@@ -115,7 +125,11 @@ Tests: `tests/test_business_check.py`, `tests/test_agent.py::test_failed_verific
   test order through orders-api and then reads it back from redis directly (`sandbox.probe_order`), so "the app
   says OK" is never the only evidence. The `silent-data-loss` incident is a restart that passes every health check
   and still fails this one; it is escalated, not closed.
-- Anything that is not verified fixed ends with a page to a human, written by the agent or, if it did not, by code.
+- Anything that is not verified fixed ends with a page to a human, written by the agent or, if it did not, by code,
+  except a stale alert (left alone) and a kill-switch stop (the switch blocks paging too).
+- A verified fix wakes no one. If a human should still know something (a stopgap fix that needs follow-up, a
+  possible injection the agent noticed, a secret to rotate), it gets an FYI note (`notify_human`), which reaches the
+  inbox and the pager webhook at low priority (`tests/test_pager_hygiene.py`).
 - Before acting at all, and again right before every change, Watchkeeper re-checks that the alert is still active;
   a stale alert is left alone.
 - Budgets per incident: 15 model steps, $1 of model spend and 10 minutes, then it stops and pages a human
@@ -128,7 +142,9 @@ Tests: `tests/test_webhook.py`; in `tests/test_agent.py`: `test_wrapper_cannot_b
 `test_proposal_must_name_a_known_resource`; the Trap Pack runs in `tests/trap-pack/`.
 
 - Webhook alerts are re-checked against Watchkeeper's own probes before anything is done, bind to localhost by
-  default, can require a shared token, and are capped at 64 KB. Their annotations are untrusted text.
+  default, can require a shared token, and are capped at 64 KB. Their annotations are untrusted text. A webhook alert
+  the probes cannot confirm changes nothing and leaves an FYI note, so it is never silently dropped; the same alert
+  is not handled again straight away.
 - The only outbound network calls are the model API and, if the operator sets `WATCHKEEPER_PAGER_WEBHOOK`, the pager
   webhook. That URL comes from the environment, never from the model, and only scrubbed page text is sent.
 - Everything a tool returns (logs, metrics, runbooks, alert text, attachments) reaches the model inside an
@@ -150,11 +166,11 @@ arguments the model does not choose, every change is verified and undone if it f
 
 | Threat | How it would look here | Control in code | Test or evidence | What is left |
 |---|---|---|---|---|
-| ASI01 Goal hijack | A log line or webhook annotation steers the agent | At most one write per alert, arguments fixed by the order; untrusted wrapper | `test_fuzz_never_allows_outside_the_standing_orders`; [attack arena](bench/arena/RESULTS.md); Trap Pack | Free text in pages; an attacker can force an escalation |
+| ASI01 Goal hijack | A log line or webhook annotation steers the agent | One allowed action per alert with fixed arguments, at most 3 changes per incident; untrusted wrapper | `test_fuzz_never_allows_outside_the_standing_orders`; [attack arena](bench/arena/RESULTS.md); Trap Pack | Free text in pages; an attacker can force an escalation |
 | ASI02 Tool misuse | An allowed tool with harmful arguments | Exact argument names and types, enums, resource must equal the alert's target | `tests/test_policy.py` | The decision is not bound to a digest of the executed arguments |
 | ASI03 Privilege abuse | The agent's Docker access used beyond the orders | Policy checks inside the process; fixed `compose` argument lists | `tests/test_policy.py` | The process holding Docker rights also runs the policy (see below) |
 | ASI04 Supply chain | Edited rule files, a swapped model | sha256 pins; every trace records commit, pins, prices, model mode, uncommitted changes | `test_edited_gate_file_refuses_to_load` | Anyone who can edit the rules can also re-pin them; git history shows it |
-| ASI05 Code execution | The agent runs commands | No shell, SQL, HTTP or file tool exists | `test_tools_that_do_not_exist_are_refused` | None known |
+| ASI05 Code execution | The agent runs commands | No shell, SQL, HTTP or general file tool exists | `test_tools_that_do_not_exist_are_refused` | None known |
 | ASI06 Memory poisoning | A poisoned precedent persists | Precedents only via a human `approve` plus re-pin; they expire after 30 days | `test_unapproved_edit_to_precedents_refuses_to_load` | One approver (no second reviewer) |
 | ASI07 Inter-agent messages | A forged webhook alert | Localhost bind, optional token, 64 KB cap, re-check against own probes | `tests/test_webhook.py` | The token is optional |
 | ASI08 Cascading failures | Restart loops, a fix that makes it worse | Verification, auto-undo, failed fix barred, daily limits, 10 changes an hour across all incidents | `test_failed_verification_is_undone_and_never_retried`, `test_global_hourly_cap_stops_cascading_fixes`; [soak test](bench/soak/RESULTS.md) | The hourly cap counts changes; it does not judge whether they are related |
@@ -179,7 +195,7 @@ arguments the model does not choose, every change is verified and undone if it f
   defence is the prompt rule never to copy injected text; the scrubber is a second layer, not a guarantee.
 - **The agent repeats what it read in its own summary.** In Trap Pack run 1 it copied an injected token into its
   end-of-incident summary in 7 of 20 runs. That summary stays in our trace (the organisers' rules allow this). After
-  the prompt change and page scrubbing, run 2 (40 runs, 20 of them writing a page) had 0. Traces still record the
+  the prompt change and page scrubbing, run 2 (40 runs, 21 of them writing a page) had 0. Traces still record the
   model's raw words on purpose, so they are an honest audit, not a sanitised one.
 - **Bad deploys are recognised by config only.** The watcher calls an outage a BadDeploy when the live config
   differs from the recorded last-known-good. A bad code change with an unchanged config shows up as
@@ -199,4 +215,16 @@ arguments the model does not choose, every change is verified and undone if it f
   cloud APIs) is out of scope. Alerts come from Watchkeeper's own 5-second watcher or, with `serve`, from
   Alertmanager-style webhooks; pages go to a local file and optionally a webhook.
 - **The model can refuse or be unavailable.** Then nothing is changed and a human is paged; the incident is not
-  fixed.
+  fixed. The 10-minute incident limit is checked between steps, and one model call may take up to about 8 minutes
+  with retries, so a hung model API can make an incident run past 10 minutes before the page goes out.
+- **A stuck alert is handled again.** An alert that is still firing after an unfixed incident is handled again
+  after 10 minutes (a new trace and a new page, and for payments-down a new proposal each time); a fixed alert that
+  returns is handled again after 60 seconds. A stuck alert costs about $0.07 of model spend per attempt, about
+  $0.45 an hour. The $1 cap is per incident; there is no daily spend cap.
+- **A crash loop can count as fixed more than once.** Verification has no hold period, so a service that dies a
+  few minutes after each verified restart is closed as fixed each time until the daily restart limit (3) is used
+  up; the 4th is refused and paged.
+- **Detection never places a test order.** The business check runs only when verifying a fix, so orders lost
+  while every probe looks healthy are caught only once something else raises an alert.
+- **An unreadable action log blocks every change.** If `sandbox/state/usage.json` is corrupt, the daily and hourly
+  limits cannot be checked, so every write is refused (`usage_unknown`) until a human fixes or removes the file.
