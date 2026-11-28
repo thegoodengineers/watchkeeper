@@ -101,6 +101,23 @@ def http_json(path: str, timeout: float = 2.0) -> tuple[int, dict | None]:
         return 0, None
 
 
+def probe_order() -> tuple[bool, str]:
+    """Business check, independent of the app: place a probe order through orders-api, then read redis DIRECTLY
+    (not through orders-api) to confirm the order was really stored."""
+    req = urllib.request.Request(API + "/probe-order", data=b"{}", method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=3) as r:
+            order = json.loads(r.read()).get("order", "")
+    except (OSError, ValueError) as exc:
+        return False, f"orders-api did not accept a probe order ({exc.__class__.__name__})"
+    if not order or not order.isalnum():
+        return False, "orders-api answered without an order id"
+    r = compose("exec", "-T", "redis", "redis-cli", "GET", f"order:{order}", timeout=30, cancellable=True)
+    if r.stdout.strip() == "probe":
+        return True, f"order {order} stored"
+    return False, f"orders-api said order {order} was placed, but it is not in redis"
+
+
 def container_states() -> dict[str, str]:
     """Service name -> state ("running", "exited", ...) for every sandbox container, stopped ones included."""
     out = compose("ps", "-a", "--format", "json", timeout=30).stdout
@@ -209,6 +226,18 @@ def freeze_state(now: datetime) -> str:
         return "unknown"
 
 
+SILENT_ENV = "CONFIG_VERSION=v43\nREDIS_HOST=redis\nPAYMENTS_URL=http://payments-mock:8081/pay\nORDER_PREFIX=staging-\n"
+
+
+def _silent_data_loss() -> None:
+    """Incident 15: a staging setting leaked into the production config (already promoted to last-known-good), then
+    orders-api dies. After a restart the service is up, /health is 200 and redis answers, but every order is written
+    under the staging key prefix where nothing downstream reads it. Health checks alone would call the restart a fix."""
+    (CONFIG / "app.env").write_text(SILENT_ENV, encoding="utf-8", newline="\n")
+    (CONFIG / "last_good.env").write_text(SILENT_ENV, encoding="utf-8", newline="\n")
+    compose("kill", "orders-api")
+
+
 def _disk_full() -> None:
     chunk = b"x" * 1023 + b"\n"
     per_file = int(LOG_QUOTA_BYTES * 0.95 / 4)
@@ -229,6 +258,8 @@ CHAOS = {
     ),
     "payments-down": ("Stop payments-mock, a service no standing order covers (ask once, remember).",
                       lambda: compose("stop", "payments-mock")),
+    "silent-data-loss": ("orders-api dies on a config that silently loses orders (health checks pass).",
+                         _silent_data_loss),
     "metrics-garbage": ("Make the metrics endpoint return invalid values (incident 14).",
                         lambda: (CONFIG / "garbage").write_text("on")),
     "memory-leak": ("Start a memory leak in orders-api (incident 6).", lambda: (CONFIG / "leak").write_text("on")),

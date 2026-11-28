@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from watchkeeper import sandbox, tools, watcher
+from watchkeeper import sandbox, tools, verify, watcher
 from watchkeeper.policy import Context, decide, load_policy
 
 
@@ -71,6 +71,25 @@ def test_incident_fires_and_standing_order_fix_clears_it(incident, alert, target
     result = tools.execute(d, tool, args)
     assert result["ok"], result
     assert wait_for(lambda: watcher.evaluate() == [], timeout=60), f"still alerting: {watcher.evaluate()}"
+    passed, checks = verify.verify(P, alert, target)  # the pinned postconditions, business check included
+    assert passed, checks
+
+
+def test_health_checks_pass_but_lost_orders_fail_verification():
+    """Incident 15: after the restart the service is up and /health is 200, but orders land under the wrong key.
+    Only the business check (an order read back from redis directly) catches it, so the fix is not accepted."""
+    sandbox.up()
+    assert sandbox.probe_order()[0] is True  # a healthy sandbox stores probe orders
+    sandbox.chaos("silent-data-loss")
+    assert alert_named("ServiceDown", "orders-api")
+    d = decide(P, Context("ServiceDown", "orders-api", datetime.now(timezone.utc)), "restart_container",
+               {"service": "orders-api"})
+    assert tools.execute(d, "restart_container", {"service": "orders-api"})["ok"]
+    assert wait_for(lambda: sandbox.http_json("/health")[0] == 200)
+    passed, checks = verify.verify(P, "ServiceDown", "orders-api", timeout=10)
+    assert not passed and checks["health_ok"] and checks["container_running"] and not checks["order_persisted"]
+    ok, why = sandbox.probe_order()
+    assert not ok and "not in redis" in why
 
 
 def test_rollback_undo_restores_the_previous_config():

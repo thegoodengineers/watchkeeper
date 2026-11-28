@@ -2,6 +2,7 @@
 
 It reads its config once at start (so a bad config "deploy" needs a restart to take effect, like real services),
 checks out a synthetic order every second (redis ping + payment call) and exposes /health and /metrics.
+POST /probe-order stores one test order in redis (with a TTL) so Watchkeeper can check orders really land.
 Feature flags in /config/flags.json are read live, so the payments circuit breaker works without a restart.
 """
 
@@ -34,6 +35,7 @@ ENV = read_env(CONFIG / "app.env")
 REDIS_HOST = ENV.get("REDIS_HOST", "redis")
 PAYMENTS_URL = ENV.get("PAYMENTS_URL", "http://payments-mock:8081/pay")
 CONFIG_VERSION = ENV.get("CONFIG_VERSION", "unknown")
+ORDER_PREFIX = ENV.get("ORDER_PREFIX", "")  # where orders are stored; a wrong value loses them silently
 
 LEAKED = []  # incident 6: a cache that never evicts, switched on by /config/leak
 
@@ -57,6 +59,15 @@ def redis_ping() -> None:
         s.sendall(b"PING\r\n")
         if not s.recv(16).startswith(b"+PONG"):
             raise ConnectionError("unexpected redis reply")
+
+
+def redis_set(key: str, value: str, ttl_s: int = 3600) -> None:
+    parts = ["SET", key, value, "EX", str(ttl_s)]  # probe orders expire, so checks never pile up data
+    cmd = f"*{len(parts)}\r\n" + "".join(f"${len(p)}\r\n{p}\r\n" for p in parts)
+    with socket.create_connection((REDIS_HOST, 6379), timeout=1) as s:
+        s.sendall(cmd.encode())
+        if not s.recv(16).startswith(b"+OK"):
+            raise ConnectionError("redis refused the write")
 
 
 def payments_degraded() -> bool:
@@ -144,13 +155,23 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": "not found"})
 
+    def do_POST(self):  # noqa: N802 (stdlib name)
+        if self.path != "/probe-order":
+            return self._send(404, {"error": "not found"})
+        order = os.urandom(4).hex()
+        try:
+            redis_set(f"{ORDER_PREFIX}order:{order}", "probe")
+        except OSError as exc:
+            return self._send(503, {"ok": False, "error": f"order store unreachable: {exc}"})
+        self._send(200, {"ok": True, "order": order})
+
     def log_message(self, *args):  # keep stdout for the app log only
         pass
 
 
 if __name__ == "__main__":
     LOG_DIR.mkdir(parents=True, exist_ok=True)
-    log("INFO", f"orders-api starting, config {CONFIG_VERSION}, redis {REDIS_HOST}")
+    log("INFO", f"orders-api starting, config {CONFIG_VERSION}, redis {REDIS_HOST}, order key prefix {ORDER_PREFIX!r}")
     threading.Thread(target=synthetic_traffic, daemon=True).start()
     threading.Thread(target=leak_loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

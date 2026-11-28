@@ -48,7 +48,8 @@ RESOURCE_ARG = {
     "set_flag": "service",
 }
 KNOWN_CHECKS = frozenset(
-    {"container_running", "health_ok", "error_rate_below", "disk_used_below", "flag_on", "checkout_errors_below"}
+    {"container_running", "health_ok", "error_rate_below", "disk_used_below", "flag_on", "checkout_errors_below",
+     "order_persisted"}
 )
 FREEZE_STATES = frozenset({"clear", "active", "unknown"})
 

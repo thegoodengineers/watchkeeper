@@ -27,6 +27,8 @@ def run_checks(policy: Policy, alert: str, target: str) -> dict[str, bool]:
             results[check] = sandbox.container_states().get(service) == "running"
         elif check == "health_ok":
             results[check] = sandbox.http_json("/health")[0] == 200
+        elif check == "order_persisted":  # business outcome, read from the store, not from the app
+            results[check] = sandbox.probe_order()[0]
         else:
             m = m if m is not None else _metrics()
             if check == "error_rate_below":

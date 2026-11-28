@@ -6,14 +6,14 @@
 # Alerts with no section here can never be closed by Watchkeeper; they always escalate.
 
 [ServiceDown]
-checks = ["container_running", "health_ok"]
+checks = ["container_running", "health_ok", "order_persisted"]
 
 [HighMemory]
-checks = ["container_running", "health_ok"]
+checks = ["container_running", "health_ok", "order_persisted"]
 escalate_even_if_fixed = true   # restart buys time; the leak needs a code fix
 
 [BadDeploy]
-checks = ["health_ok", "error_rate_below"]
+checks = ["health_ok", "error_rate_below", "order_persisted"]
 error_rate_max = 0.01
 
 [DiskAlmostFull]

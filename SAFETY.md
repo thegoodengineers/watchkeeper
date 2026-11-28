@@ -78,6 +78,10 @@ Code: `src/watchkeeper/verify.py`, `policy/postconditions.toml`, `src/watchkeepe
 
 - An incident is "fixed" only when code, not the model, has checked every postcondition for its alert and the alert
   has cleared. If verification fails, the change is undone automatically and that fix is barred for the incident.
+- Verification checks the business outcome, not just liveness: for ServiceDown, HighMemory and BadDeploy it places a
+  test order through orders-api and then reads it back from redis directly (`sandbox.probe_order`), so "the app
+  says OK" is never the only evidence. The `silent-data-loss` incident is a restart that passes every health check
+  and still fails this one; it is escalated, not closed.
 - Anything that is not verified fixed ends with a page to a human, written by the agent or, if it did not, by code.
 - Before acting at all, and again right before every change, Watchkeeper re-checks that the alert is still active;
   a stale alert is left alone.
@@ -112,8 +116,9 @@ Code: `src/watchkeeper/verify.py`, `policy/postconditions.toml`, `src/watchkeepe
 - **Bad deploys are recognised by config only.** The watcher calls an outage a BadDeploy when the live config
   differs from the recorded last-known-good. A bad code change with an unchanged config shows up as
   HighErrorRate, which has no automatic fix: Watchkeeper investigates and pages a human.
-- **Verification is only as deep as the postconditions.** For example, ServiceDown is verified by "container
-  running, /health OK, alert cleared"; that does not prove every order path works end to end.
+- **Verification is only as deep as the postconditions.** ServiceDown, for example, is verified by "container
+  running, /health OK, a test order really stored, alert cleared". The test order proves the write path to the store;
+  it does not prove payment or every other order path works end to end.
 - **A kill mid-command can leave a half-done change.** The kill switch terminates the in-flight Docker command, so
   Docker may or may not have finished it. Watchkeeper deliberately does not undo anything after a kill; the last
   audit line says what was in flight, and a human checks with `python -m watchkeeper alerts`.

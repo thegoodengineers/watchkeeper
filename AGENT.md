@@ -36,7 +36,7 @@ flowchart LR
 | Agent loop | `src/watchkeeper/agent.py` | Re-check, ask the model, policy-check every call, act, verify, undo, escalate, budgets, kill switch |
 | Policy engine | `src/watchkeeper/policy.py` + `policy/*.toml` | Fail-closed decision for every call; rules pinned by sha256 |
 | Tools | `src/watchkeeper/tools.py` | The only actions that exist; each runs only with an allowing decision |
-| Verification | `src/watchkeeper/verify.py` | Checks recovery against the pinned postconditions |
+| Verification | `src/watchkeeper/verify.py` | Checks recovery against the pinned postconditions, including a test order read back from the data store |
 | Model adapter | `src/watchkeeper/llm.py` | The one file that talks to the model API; record and replay |
 | Audit trail | `src/watchkeeper/trace.py` | One JSON line per event, live; replay of past runs |
 | Live monitor | `src/watchkeeper/monitor.py` | Dashboard of the current incident, decisions, cost, kill switch |
