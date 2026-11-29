@@ -14,7 +14,7 @@ Computed by `bench/metrics.py` from 407 live incident traces in `traces/` (Trap 
 | Median alert-to-verified-fix time | 23.0 s |
 | Mean model cost per handled incident | $0.089 |
 | Calls refused by the policy engine | 61 |
-| Of these, on the final agent code | 101: 44 fixed, 46 escalated, 11 killed |
+| Incidents above that ran on the final agent code | 101: 44 fixed, 46 escalated, 11 killed |
 
 ## Every run
 

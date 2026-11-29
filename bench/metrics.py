@@ -118,7 +118,7 @@ def summary(all_rows: list[dict]) -> str:
     ]
     final = [r for r in rows if r["commit"] in {c[:7] for c in FINAL_CODE_COMMITS}]
     if final:
-        lines.append(f"| Of these, on the final agent code | {len(final)}: "
+        lines.append(f"| Incidents above that ran on the final agent code | {len(final)}: "
                      f"{sum(r['outcome'] == 'fixed' for r in final)} fixed, "
                      f"{sum(r['outcome'] == 'escalated' for r in final)} escalated, "
                      f"{sum(r['outcome'] == 'killed' for r in final)} killed |")
