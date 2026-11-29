@@ -79,9 +79,13 @@ ServiceDown on orders-api (2026-11-29 05:03 UTC): orders-api looks healthy but i
 
 ## Orders lost while nothing has crashed (found by the business patrol)
 
-`traces/20261129T053054Z-OrdersNotPersisted-orders-api.jsonl`: OrdersNotPersisted on orders-api, no_action in 0.5 s, $0.00 of model spend.
+`traces/20261129T052940Z-OrdersNotPersisted-orders-api.jsonl`: OrdersNotPersisted on orders-api, escalated in 13.0 s, $0.10 of model spend.
 
-Nothing was sent: a verified fix wakes no one.
+**PAGE (wakes the human)**, by agent, [line 22](../../traces/20261129T052940Z-OrdersNotPersisted-orders-api.jsonl):
+
+````text
+OrdersNotPersisted on orders-api: orders are likely being lost right now while /health stays 200. orders-api and redis are both running. At 05:29:08Z orders-api restarted with config v43 (before that it ran v41 with an empty order key prefix). v43 uses order key prefix 'staging-'. The probe orders 924511d7 and 21cb49dd were written to redis keys staging-order:<id> and not order:<id>, so production reads don't find them. I changed nothing: the runbook says no automatic fix is safe, and the recorded last-known-good config might be v43 too. Suggested next steps: check who deployed config v43 and why it has a staging prefix, confirm what the last-known-good config is, then roll back to v41 or fix the prefix. Also find the orders stored under staging-order:* since 05:29:08Z and recover them.
+````
 
 ## The metrics are garbage
 

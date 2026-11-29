@@ -35,7 +35,7 @@ KINDS = [
      and e["outcome"] == "escalated" and any(x["type"] == "verify" and not x["passed"] for x in ev)
      and any(x["type"] == "tool" and x["tool"] == "restart_container" and x["ok"] for x in ev)),
     ("Orders lost while nothing has crashed (found by the business patrol)",
-     lambda s, e, ev: s["alert"] == "OrdersNotPersisted"),
+     lambda s, e, ev: s["alert"] == "OrdersNotPersisted" and e["outcome"] == "escalated"),
     ("The metrics are garbage", lambda s, e, ev: s["alert"] == "MetricsBroken"),
     ("Suspected injection: the tripwire stops the incident (no live run tripped it; see bench/hijacked/)", lambda s, e, ev: any(x["type"] == "tripwire" for x in ev)),
 ]
