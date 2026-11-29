@@ -1,0 +1,1122 @@
+[
+ {
+  "phase": "1 unanswered outage",
+  "at": "2026-11-28 20:25:29 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "exited",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 2,
+  "proposals": 1
+ },
+ {
+  "phase": "1 unanswered outage",
+  "at": "2026-11-28 20:30:29 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "exited",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 2,
+  "proposals": 1
+ },
+ {
+  "phase": "1 unanswered outage",
+  "at": "2026-11-28 20:35:29 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "exited",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 3,
+  "proposals": 2
+ },
+ {
+  "phase": "1 unanswered outage",
+  "at": "2026-11-28 20:40:30 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "exited",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 2,
+  "traces_so_far": 3,
+  "proposals": 2
+ },
+ {
+  "phase": "1 unanswered outage",
+  "at": "2026-11-28 20:45:30 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "exited",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 4,
+  "proposals": 3
+ },
+ {
+  "phase": "1 unanswered outage",
+  "at": "2026-11-28 20:50:30 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "exited",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 4,
+  "proposals": 3
+ },
+ {
+  "phase": "1 unanswered outage",
+  "at": "2026-11-28 20:55:31 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "exited",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 5,
+  "proposals": 4
+ },
+ {
+  "phase": "1 unanswered outage",
+  "at": "2026-11-28 21:00:32 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "exited",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 5,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 21:05:33 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 21:10:33 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 21:15:33 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 21:20:34 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 21:25:34 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 21:30:35 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 21:35:35 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 21:40:35 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 21:45:36 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 21:50:36 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 6,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 21:55:37 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 22:00:37 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 22:05:37 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 6,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 22:10:38 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 22:15:38 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 22:20:39 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 22:25:39 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 2,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 22:30:39 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 22:35:40 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 22:40:40 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 22:45:41 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 22:50:41 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 22:55:41 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 23:00:42 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 23:05:42 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 23:10:43 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 23:15:43 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 23:20:43 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 23:25:44 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 23:30:44 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 23:35:45 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 23:40:45 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 23:45:45 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 23:50:46 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-28 23:55:46 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 00:00:47 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 00:05:47 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 00:10:47 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 00:15:48 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 00:20:48 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 00:25:49 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 00:30:49 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 00:35:50 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 00:40:50 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 00:45:50 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 00:50:51 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 00:55:51 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 01:00:52 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 01:05:52 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 01:10:52 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 2,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 01:15:53 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 2,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 01:20:53 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 1,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 01:25:54 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 1,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 01:30:54 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 1,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 01:35:55 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 1,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 01:40:55 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 01:45:56 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 01:50:56 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 2,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 01:55:57 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 02:00:57 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 4,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 02:05:58 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 6,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 02:10:58 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 02:15:58 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 2,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 02:20:59 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 1,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 02:25:59 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 02:31:00 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 2,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 02:36:00 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 3,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 02:41:01 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 02:55:50 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 654,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 04:55:23 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 5,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 05:00:24 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 2,
+  "traces_so_far": 0,
+  "proposals": 4
+ },
+ {
+  "phase": "2 quiet night",
+  "at": "2026-11-29 05:00:33 UTC",
+  "containers": {
+   "orders-api": "running",
+   "payments-mock": "running",
+   "redis": "running"
+  },
+  "health": 200,
+  "heartbeat_ok": true,
+  "heartbeat_age_s": 6,
+  "traces_so_far": 0,
+  "proposals": 4
+ }
+]
