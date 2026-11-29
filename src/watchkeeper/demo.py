@@ -16,6 +16,16 @@ from watchkeeper.llm import LLM
 from watchkeeper.watcher import evaluate
 
 RECORDINGS = sandbox.REPO / "demo"
+
+
+def _wait_for(name: str, target: str, seconds: float):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        alert = next((a for a in evaluate() if (a.alert, a.target) == (name, target)), None)
+        if alert is not None:
+            return alert
+        time.sleep(2)
+    return None
 INCIDENTS = {
     "service-down": ("ServiceDown", "orders-api"),
     "redis-down": ("ServiceDown", "redis"),
@@ -48,17 +58,21 @@ def run(incident: str, live: bool) -> int:
     print(f"[2/4] Breaking it: {sandbox.chaos(incident)}", flush=True)
     name, target = INCIDENTS[incident]
     print(f"[3/4] Waiting for the watcher to raise {name} on {target}...", flush=True)
-    alert = None
-    deadline = time.monotonic() + 120
-    while alert is None and time.monotonic() < deadline:
-        alert = next((a for a in evaluate() if (a.alert, a.target) == (name, target)), None)
-        if alert is None:
-            time.sleep(2)
+    alert = _wait_for(name, target, 120)
     if alert is None:
         raise sandbox.SandboxError(f"{name} did not fire within 120 s; check `python -m watchkeeper alerts`.")
     mode = "live model" if live else f"recorded model answers from {recording.relative_to(sandbox.REPO)}"
     print(f"[4/4] Watchkeeper takes over, unattended ({mode}). No input from here on.\n", flush=True)
     result = agent.handle(alert, llm)
+    for _ in range(2):  # like `run`: an alert that flapped during the re-check is watched for again, not dropped
+        if result["outcome"] != "no_action":
+            break
+        print("\nThe alert cleared on re-check, so nothing was changed. Watching for it again, as `run` does...\n",
+              flush=True)
+        alert = _wait_for(name, target, 60)
+        if alert is None:
+            break
+        result = agent.handle(alert, LLM() if live else LLM(replay_from=recording))
     print(f"\nOutcome: {result['outcome'].upper()}.  Full trace: {result['trace']}")
     if sandbox.PAGER.is_file():
         print(f"\nPager inbox ({sandbox.PAGER}):\n\n{sandbox.PAGER.read_text(encoding='utf-8')}")
