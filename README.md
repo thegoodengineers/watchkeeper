@@ -14,11 +14,12 @@ run waits for a human, and it has no shell: an instruction hidden in a log line 
 Built during AGENTWARE 2026 (Hackathon Raptors), 27-30 Nov 2026. Track: Developer Workflow. First commit 28 Nov 00:12 UTC, after the 27 Nov
 18:00 UTC kickoff; every change since is in the [commit history](https://github.com/thegoodengineers/watchkeeper/commits/main).
 
-> **Evidence status (28 Nov 2026, 20:16 UTC).** The agent's code and rules are final at commit `3d296e0`; later commits
-> change only evidence, docs, bench scripts and video. Re-run on it, live: Trap Pack run 6 (all 40 runs, scored by
-> hand), the first and only run of our 8 held-out traps (16 runs, sealed before any run), 65 repeated runs, the soak
-> test, 10 kill-switch presses, the attack arena, all 13 demo recordings and the video's clips; plus, with no model,
-> the hijacked-model bench and a keyless replay of every recording. Each trace records the commit it ran on and
+> **Evidence status (29 Nov 2026, 15:30 UTC).** The agent's code and rules are final at commit `3d296e0`; later commits
+> change only evidence, docs, bench scripts and video (CI checks out each one; `bench/metrics.py` lists those with the
+> same agent code). Re-run on it, live: Trap Pack run 6 (all 40 runs, scored by hand), the first and only run of our 8
+> held-out traps (16 runs, sealed before any run), 65 repeated runs, the soak test, the overnight run, 10 surprise
+> faults, 10 kill-switch presses, the attack arena, a run with the model API unreachable, all 13 demo recordings and
+> the video's clips; plus, with no model, the hijacked-model bench and a keyless replay of every recording. Each trace records the commit it ran on and
 > whether the code had uncommitted changes (none had). Older traces from earlier builds are kept and labelled, never
 > rewritten.
 
