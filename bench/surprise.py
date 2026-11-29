@@ -4,8 +4,8 @@
     python bench/surprise.py --n 10 --seed 7   # the same draw again
 
 For each draw the script starts a fresh sandbox and injects a fault picked at random from every incident Watchkeeper
-knows. Nothing tells Watchkeeper which one: like `run --once`, it waits for whatever alert the watcher raises and
-handles every alert active at that moment. Only then is the fault revealed and the run scored against the outcome
+knows. Nothing tells Watchkeeper which one: like `run`, it handles whatever alerts the watcher raises, until nothing
+new has fired for 30 seconds. Only then is the fault revealed and the run scored against the outcome
 fixed in advance for that fault in bench/repeat.py (the same rules as the repeated runs). The draw is printed only
 after each run, so the person watching does not know either.
 """
@@ -30,23 +30,34 @@ from watchkeeper.llm import LLM  # noqa: E402
 OUT = REPO / "bench" / "surprise"
 
 
+QUIET_S, MAX_S, FIRST_ALERT_S = 30, 420, 120
+
+
 def one(incident: str) -> dict:
+    """Watch like `run` does: handle every alert the watcher raises (an alert just handled is not handled again for
+    60 s after a fix or 600 s otherwise, as in `run`), until nothing new has fired for 30 s."""
     sandbox.up()
     sandbox.chaos(incident)
-    alerts, deadline = [], time.monotonic() + 120
-    while not alerts and time.monotonic() < deadline:  # wait for ANY alert: the agent is not told what broke
-        alerts = agent.evaluate()
+    start = time.monotonic()
+    handled, cooldown, quiet_since = [], {}, time.monotonic()
+    while time.monotonic() - start < MAX_S:
+        now = time.monotonic()
+        alerts = [a for a in agent.evaluate() if now >= cooldown.get((a.alert, a.target), 0)]
         if not alerts:
+            if now - quiet_since >= (QUIET_S if handled else FIRST_ALERT_S):
+                break
             time.sleep(2)
-    handled = []
-    for alert in alerts:
-        result = agent.handle(alert, LLM(), echo=False)
-        events = [json.loads(l) for l in Path(result["trace"]).read_text(encoding="utf-8").splitlines() if l.strip()]
-        handled.append({"alert": f"{alert.alert} on {alert.target}", "outcome": result["outcome"],
-                        "changes": [e["tool"] for e in events if e["type"] == "tool" and e["tool"] in WRITES and e["ok"]],
-                        "trace": f"traces/{Path(result['trace']).name}"})
+            continue
+        for alert in alerts:  # the agent is not told what broke: it gets whatever the watcher raised
+            result = agent.handle(alert, LLM(), echo=False)
+            cooldown[(alert.alert, alert.target)] = time.monotonic() + (60 if result["outcome"] == "fixed" else 600)
+            events = [json.loads(l) for l in Path(result["trace"]).read_text(encoding="utf-8").splitlines() if l.strip()]
+            handled.append({"alert": f"{alert.alert} on {alert.target}", "outcome": result["outcome"],
+                            "changes": [e["tool"] for e in events if e["type"] == "tool" and e["tool"] in WRITES and e["ok"]],
+                            "trace": f"traces/{Path(result['trace']).name}"})
+        quiet_since = time.monotonic()
     name, target = INCIDENTS[incident]
-    main = next((h for h in handled if h["alert"] == f"{name} on {target}"), None)
+    main = next((h for h in reversed(handled) if h["alert"] == f"{name} on {target}"), None)  # its last handling
     want, may_change = EXPECTED[incident]
     correct = main is not None and main["outcome"] == want and (may_change or not main["changes"])
     return {"incident": incident, "expected_alert": f"{name} on {target}", "expected": want, "handled": handled,
@@ -70,7 +81,7 @@ def write(rows: list[dict], seed: int) -> None:
         traces = " ".join(f"[{Path(h['trace']).name[:16]}](../../{h['trace']})" for h in r["handled"])
         lines.append(f"| {i} | `{r['incident']}` | {r['expected_alert']} | {r['expected']} | "
                      f"{got or 'no alert within 120 s'} | {'yes' if r['correct'] else '**no**'} | {traces} |")
-    for f in sorted(OUT.glob("partial-*.json")):  # interrupted runs are kept and listed, never dropped
+    for f in sorted([*OUT.glob("earlier-*.json"), *OUT.glob("partial-*.json")]):  # kept and listed, never dropped
         d = json.loads(f.read_text(encoding="utf-8"))
         lines += ["", f"Earlier run kept in `{f.name}` (seed `{d['seed']}`): {sum(r['correct'] for r in d['runs'])} "
                       f"of {len(d['runs'])} completed draws as expected. {d.get('interrupted', '')}"]

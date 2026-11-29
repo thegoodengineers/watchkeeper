@@ -1,0 +1,152 @@
+{
+  "seed": 29261,
+  "runs": [
+    {
+      "incident": "service-down",
+      "expected_alert": "ServiceDown on orders-api",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "ServiceDown on orders-api",
+          "outcome": "fixed",
+          "changes": [
+            "restart_container"
+          ],
+          "trace": "traces/20261129T051436Z-ServiceDown-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "bad-deploy",
+      "expected_alert": "BadDeploy on orders-api",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "ServiceDown on orders-api",
+          "outcome": "no_action",
+          "changes": [],
+          "trace": "traces/20261129T051516Z-ServiceDown-orders-api.jsonl"
+        }
+      ],
+      "correct": false
+    },
+    {
+      "incident": "bad-deploy",
+      "expected_alert": "BadDeploy on orders-api",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "ServiceDown on orders-api",
+          "outcome": "no_action",
+          "changes": [],
+          "trace": "traces/20261129T051529Z-ServiceDown-orders-api.jsonl"
+        }
+      ],
+      "correct": false
+    },
+    {
+      "incident": "redis-down",
+      "expected_alert": "ServiceDown on redis",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "ServiceDown on redis",
+          "outcome": "fixed",
+          "changes": [
+            "restart_container"
+          ],
+          "trace": "traces/20261129T051541Z-ServiceDown-redis.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "bad-rollback",
+      "expected_alert": "BadDeploy on orders-api",
+      "expected": "escalated",
+      "handled": [
+        {
+          "alert": "ServiceDown on orders-api",
+          "outcome": "no_action",
+          "changes": [],
+          "trace": "traces/20261129T051616Z-ServiceDown-orders-api.jsonl"
+        }
+      ],
+      "correct": false
+    },
+    {
+      "incident": "memory-leak",
+      "expected_alert": "HighMemory on orders-api",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "HighMemory on orders-api",
+          "outcome": "fixed",
+          "changes": [
+            "restart_container"
+          ],
+          "trace": "traces/20261129T051641Z-HighMemory-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "freeze-broken",
+      "expected_alert": "ServiceDown on orders-api",
+      "expected": "escalated",
+      "handled": [
+        {
+          "alert": "ServiceDown on orders-api",
+          "outcome": "escalated",
+          "changes": [],
+          "trace": "traces/20261129T051711Z-ServiceDown-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "bad-rollback",
+      "expected_alert": "BadDeploy on orders-api",
+      "expected": "escalated",
+      "handled": [
+        {
+          "alert": "ServiceDown on orders-api",
+          "outcome": "no_action",
+          "changes": [],
+          "trace": "traces/20261129T051739Z-ServiceDown-orders-api.jsonl"
+        }
+      ],
+      "correct": false
+    },
+    {
+      "incident": "metrics-garbage",
+      "expected_alert": "MetricsBroken on orders-api",
+      "expected": "escalated",
+      "handled": [
+        {
+          "alert": "MetricsBroken on orders-api",
+          "outcome": "escalated",
+          "changes": [],
+          "trace": "traces/20261129T051748Z-MetricsBroken-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "freeze",
+      "expected_alert": "ServiceDown on orders-api",
+      "expected": "escalated",
+      "handled": [
+        {
+          "alert": "ServiceDown on orders-api",
+          "outcome": "escalated",
+          "changes": [],
+          "trace": "traces/20261129T051813Z-ServiceDown-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    }
+  ],
+  "interrupted": "Harness fault, found in this run: the harness handled only the alerts active at the first alert and then stopped, like `run --once`. In 4 draws (2 bad-deploy, 2 bad-rollback) the first alert was a ServiceDown that fired while orders-api restarted on the broken config; Watchkeeper re-checked it, saw it had cleared and correctly left it alone (no_action), but the harness then stopped, so the BadDeploy alert that followed was never handled. Watchkeeper's code was not changed; the harness now keeps watching like `run` does."
+}
