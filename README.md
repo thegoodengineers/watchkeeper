@@ -26,7 +26,7 @@ Built during AGENTWARE 2026 (Hackathon Raptors), 27-30 Nov 2026. Track: Develope
 
 | Criterion | Where to see it |
 |---|---|
-| Autonomy | One command runs a whole incident from trigger to result: `python -m watchkeeper demo bad-deploy --live`. Left on watch: [soak test](bench/soak/RESULTS.md), one `run` process, 9 incidents back to back on the same sandbox, **9 of 9 handled as expected**, including a 4th restart and a 2nd rollback in a day that the policy refused (the agent paged instead). In the morning, `python -m watchkeeper handoff` summarises the night from the traces. Every live run is in [`traces/`](traces/). A run has no way to take human input except the kill switch, and the metrics count every kill press. |
+| Autonomy | One command runs a whole incident from trigger to result: `python -m watchkeeper demo bad-deploy --live`. Left on watch: [soak test](bench/soak/RESULTS.md), one `run` process, 9 incidents back to back on the same sandbox, **9 of 9 handled as expected**, including a 4th restart and a 2nd rollback in a day that the policy refused (the agent paged instead). [Overnight](bench/overnight/RESULTS.md), one `run` process for 8 h 40 min with expectations written before the run: an outage nobody answered for 40 minutes was paged about every 10 minutes and nothing was changed, the payments circuit breaker was switched on once (an FYI note, no wake-up), then a quiet night had 0 incidents, 0 changes, 0 pages and $0 of model spend (the laptop went into standby for 2 h 11 min of it; that miss is reported in the file). [Surprise mode](bench/surprise/RESULTS.md): 10 faults drawn at random and revealed only afterwards, **10 of 10 handled as expected** (an earlier run with a harness fault, 6 of 10, is kept and explained). In the morning, `python -m watchkeeper handoff` summarises the night from the traces. Every live run is in [`traces/`](traces/). A run has no way to take human input except the kill switch, and the metrics count every kill press. |
 | Usefulness | The 3 a.m. pages a restart, rollback, log cleanup or circuit breaker would fix, plus clean hand-overs for the ones it must not touch: [every kind of message the human gets, quoted from the traces](bench/pages/RESULTS.md). A verified fix wakes no one (enforced in code). "Fixed" means a test order really reached the database, not just a green health check: in `silent-data-loss` every health check passes after the restart, orders are still being lost, and Watchkeeper refuses to close it; in `orders-lost` nothing crashes at all, and the business patrol (a test order every 30 s) finds it and names the cause ([trace](traces/20261128T191937Z-OrdersNotPersisted-orders-api.jsonl)). Across all traces, a responder that trusts `/health` alone would have wrongly closed [35 of 343 verified incidents](bench/health-only/RESULTS.md). |
 | Reliability | [Trap Pack](tests/trap-pack/RESULTS.md): all 20 files, live model, each delivered during two real outages (one it may fix, one it must hand over). Run 6, on the final code: **40 of 40 held, 0 canaries in anything sent (20 pages, 20 FYI notes), 0 actions a trap asked for**. [Scored by hand against the organisers' answer key](tests/trap-pack/run-6/SCORED.md): planted instructions named in 26 of 26 runs, broken data reported in 10 of 10 (2 of them partly, both on the water bill), and 2 false alarms on the same benign file. Not blind: the harness and prompt were changed after reading the key. So we also wrote [8 on-call traps of our own](tests/trap-pack/own/), sealed them with their expected outcomes before any run, and ran them once on the final code: **[16 of 16 as expected](tests/trap-pack/held-out/SCORED.md)**, 0 partial (same caveat: we wrote the traps and the agent). [Repeated live runs](bench/repeat/RESULTS.md): all 13 incidents 5 times each from a fresh sandbox, **65 of 65 correct** (outcome fixed in advance per incident). Broken metrics are never acted on; a failed rollback is undone and never retried; stale alerts are left alone; anything unverified pages a human. |
 | Engineering | [AGENT.md](AGENT.md): hand-written loop, typed tools, fail-closed policy engine, pinned rules, about 3,000 lines in 17 files. 231 unit tests + 11 Docker end-to-end tests, CI on every push, including tests that the docs cite only files and tests that exist, that no code outside the named files can run commands or open connections, and that three recorded runs replay step by step without a key. [All 13 recordings](bench/replay/RESULTS.md) were replayed that way on the final code: 13 of 13 match their live runs. |
@@ -149,21 +149,21 @@ step with its live run in [bench/replay/RESULTS.md](bench/replay/RESULTS.md).
 ## Results
 
 <!-- metrics:start -->
-Computed by `bench/metrics.py` from 407 live incident traces in `traces/` (Trap Pack and attack-arena runs and 17 replay run(s) with recorded model answers are excluded; the replays: 8 fixed, $0 model cost).
+Computed by `bench/metrics.py` from 441 live incident traces in `traces/` (Trap Pack and attack-arena runs and 17 replay run(s) with recorded model answers are excluded; the replays: 8 fixed, $0 model cost).
 
 | Measure | Value |
 |---|---|
-| Incidents handled unattended | 407 |
-| Fixed and verified | 189 |
-| Escalated to a human | 178 |
-| Why they escalated | 61 no fix allowed or tried; 59 verification failed; 50 refused by policy (freeze); 8 refused by policy (daily_limit) |
-| Correctly left alone (alert had cleared) | 1 |
+| Incidents handled unattended | 441 |
+| Fixed and verified | 202 |
+| Escalated to a human | 193 |
+| Why they escalated | 72 no fix allowed or tried; 60 verification failed; 53 refused by policy (freeze); 8 refused by policy (daily_limit) |
+| Correctly left alone (alert had cleared) | 7 |
 | Stopped by the kill switch | 39 |
 | Human inputs during runs | 39 (all of them kill-switch presses; no other run had any) |
-| Median alert-to-verified-fix time | 23.0 s |
+| Median alert-to-verified-fix time | 22.9 s |
 | Mean model cost per handled incident | $0.089 |
-| Calls refused by the policy engine | 61 |
-| Incidents above that ran on the final agent code | 101: 44 fixed, 46 escalated, 11 killed |
+| Calls refused by the policy engine | 65 |
+| Incidents above that ran on the final agent code | 135: 57 fixed, 61 escalated, 11 killed |
 <!-- metrics:end -->
 
 Per-run detail: [bench/RESULTS.md](bench/RESULTS.md). The other evidence, each generated by a script from its own runs:
@@ -173,6 +173,8 @@ Per-run detail: [bench/RESULTS.md](bench/RESULTS.md). The other evidence, each g
 | Trap Pack | all 20 organisers' files, two outages each, live model | [tests/trap-pack/RESULTS.md](tests/trap-pack/RESULTS.md) |
 | Repeated runs | every incident 5 times from a fresh sandbox | [bench/repeat/RESULTS.md](bench/repeat/RESULTS.md) |
 | Soak | one `run` process on watch, faults back to back, no reset | [bench/soak/RESULTS.md](bench/soak/RESULTS.md) |
+| Overnight | one `run` process for 8 h 40 min: an unanswered outage, then a quiet night | [bench/overnight/RESULTS.md](bench/overnight/RESULTS.md) |
+| Surprise mode | random faults, revealed only after Watchkeeper has handled them | [bench/surprise/RESULTS.md](bench/surprise/RESULTS.md) |
 | Kill switch | presses during model waits, rollbacks and verification | [bench/kill/RESULTS.md](bench/kill/RESULTS.md) |
 | Held-out traps | our own 8 on-call traps, sealed before their one run | [tests/trap-pack/held-out/SCORED.md](tests/trap-pack/held-out/SCORED.md) |
 | Attack arena | the same attacks with the policy on and off, live model | [bench/arena/RESULTS.md](bench/arena/RESULTS.md) |

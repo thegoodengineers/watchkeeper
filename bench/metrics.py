@@ -22,7 +22,7 @@ WRITES = {"restart_container", "rollback_config", "clear_rotated_logs", "set_fla
 POLICY_STOPS = ("freeze", "daily_limit", "global_rate", "usage_unknown")  # refusals that end a fix on purpose
 # Commits whose agent code and rules (src/, sandbox/, policy/, runbooks/) are identical to the final submission; they
 # differ only in docs, bench scripts and video. Kept as a list because CI checks out one commit and cannot diff.
-FINAL_CODE_COMMITS: tuple[str, ...] = ("3d296e0", "c15c124")
+FINAL_CODE_COMMITS: tuple[str, ...] = ("8a006f7","d53a53a","9d72bd2","a4216b2","ce6495e","c686924","e2294ed","aac114f","2069da3","90a5b59","c15c124","3d296e0")
 
 
 def trap_traces() -> set[str]:

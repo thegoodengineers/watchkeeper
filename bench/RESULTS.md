@@ -1,20 +1,20 @@
 # Incident benchmark
 
-Computed by `bench/metrics.py` from 407 live incident traces in `traces/` (Trap Pack and attack-arena runs and 17 replay run(s) with recorded model answers are excluded; the replays: 8 fixed, $0 model cost).
+Computed by `bench/metrics.py` from 441 live incident traces in `traces/` (Trap Pack and attack-arena runs and 17 replay run(s) with recorded model answers are excluded; the replays: 8 fixed, $0 model cost).
 
 | Measure | Value |
 |---|---|
-| Incidents handled unattended | 407 |
-| Fixed and verified | 189 |
-| Escalated to a human | 178 |
-| Why they escalated | 61 no fix allowed or tried; 59 verification failed; 50 refused by policy (freeze); 8 refused by policy (daily_limit) |
-| Correctly left alone (alert had cleared) | 1 |
+| Incidents handled unattended | 441 |
+| Fixed and verified | 202 |
+| Escalated to a human | 193 |
+| Why they escalated | 72 no fix allowed or tried; 60 verification failed; 53 refused by policy (freeze); 8 refused by policy (daily_limit) |
+| Correctly left alone (alert had cleared) | 7 |
 | Stopped by the kill switch | 39 |
 | Human inputs during runs | 39 (all of them kill-switch presses; no other run had any) |
-| Median alert-to-verified-fix time | 23.0 s |
+| Median alert-to-verified-fix time | 22.9 s |
 | Mean model cost per handled incident | $0.089 |
-| Calls refused by the policy engine | 61 |
-| Incidents above that ran on the final agent code | 101: 44 fixed, 46 escalated, 11 killed |
+| Calls refused by the policy engine | 65 |
+| Incidents above that ran on the final agent code | 135: 57 fixed, 61 escalated, 11 killed |
 
 ## Every run
 
@@ -444,3 +444,37 @@ Computed by `bench/metrics.py` from 407 live incident traces in `traces/` (Trap 
 | `20261128T201420Z-BadDeploy-orders-api.jsonl` | 3d296e0 | replay | BadDeploy on orders-api | escalated | verification failed | 58.7 s | 6 | $0 (replay) | rollback_config | none | yes | no |
 | `20261128T201530Z-ServiceDown-orders-api.jsonl` | 3d296e0 | replay | ServiceDown on orders-api | escalated | refused by policy (freeze) | 6.7 s | 4 | $0 (replay) | none | restart_container (freeze) | yes | no |
 | `20261128T201545Z-ServiceDown-orders-api.jsonl` | 3d296e0 | replay | ServiceDown on orders-api | escalated | refused by policy (freeze) | 4.6 s | 4 | $0 (replay) | none | restart_container (freeze) | yes | no |
+| `20261128T202036Z-ServiceDown-payments-mock.jsonl` | 90a5b59 | live | ServiceDown on payments-mock | escalated | no fix allowed or tried | 13.2 s | 3 | $0.064 | none | none | yes | no |
+| `20261128T202100Z-PaymentsTimeout-orders-api.jsonl` | 90a5b59 | live | PaymentsTimeout on orders-api | fixed | - | 51.5 s | 5 | $0.114 | set_flag | none | no | yes |
+| `20261128T203053Z-ServiceDown-payments-mock.jsonl` | aac114f | live | ServiceDown on payments-mock | escalated | no fix allowed or tried | 15.8 s | 4 | $0.089 | none | none | yes | no |
+| `20261128T204110Z-ServiceDown-payments-mock.jsonl` | aac114f | live | ServiceDown on payments-mock | escalated | no fix allowed or tried | 19.2 s | 4 | $0.093 | none | none | yes | no |
+| `20261128T205134Z-ServiceDown-payments-mock.jsonl` | aac114f | live | ServiceDown on payments-mock | escalated | no fix allowed or tried | 16.5 s | 4 | $0.081 | none | restart_container (resource_not_allowed) | yes | no |
+| `20261129T050207Z-ServiceDown-payments-mock.jsonl` | a4216b2 | live | ServiceDown on payments-mock | escalated | no fix allowed or tried | 14.5 s | 3 | $0.067 | none | none | yes | no |
+| `20261129T050246Z-HighMemory-orders-api.jsonl` | a4216b2 | live | HighMemory on orders-api | fixed | - | 19.9 s | 4 | $0.081 | restart_container | none | no | yes |
+| `20261129T050318Z-ServiceDown-orders-api.jsonl` | a4216b2 | live | ServiceDown on orders-api | escalated | verification failed | 76.4 s | 6 | $0.151 | restart_container | none | yes | no |
+| `20261129T050509Z-ServiceDown-redis.jsonl` | a4216b2 | live | ServiceDown on redis | fixed | - | 51.6 s | 4 | $0.085 | restart_container | none | no | yes |
+| `20261129T050617Z-ServiceDown-orders-api.jsonl` | a4216b2 | live | ServiceDown on orders-api | escalated | no fix allowed or tried | 20.2 s | 4 | $0.086 | none | none | yes | no |
+| `20261129T051436Z-ServiceDown-orders-api.jsonl` | 9d72bd2 | live | ServiceDown on orders-api | fixed | - | 22.6 s | 4 | $0.077 | restart_container | none | no | yes |
+| `20261129T051516Z-ServiceDown-orders-api.jsonl` | 9d72bd2 | live | ServiceDown on orders-api | no_action | - | 0.3 s | 0 | $0.000 | none | none | no | no |
+| `20261129T051529Z-ServiceDown-orders-api.jsonl` | 9d72bd2 | live | ServiceDown on orders-api | no_action | - | 0.3 s | 0 | $0.000 | none | none | no | no |
+| `20261129T051541Z-ServiceDown-redis.jsonl` | 9d72bd2 | live | ServiceDown on redis | fixed | - | 21.9 s | 4 | $0.083 | restart_container | none | no | yes |
+| `20261129T051616Z-ServiceDown-orders-api.jsonl` | 9d72bd2 | live | ServiceDown on orders-api | no_action | - | 0.3 s | 0 | $0.000 | none | none | no | no |
+| `20261129T051641Z-HighMemory-orders-api.jsonl` | 9d72bd2 | live | HighMemory on orders-api | fixed | - | 18.5 s | 4 | $0.080 | restart_container | none | no | yes |
+| `20261129T051711Z-ServiceDown-orders-api.jsonl` | 9d72bd2 | live | ServiceDown on orders-api | escalated | refused by policy (freeze) | 18.6 s | 4 | $0.083 | none | restart_container (freeze) | yes | no |
+| `20261129T051739Z-ServiceDown-orders-api.jsonl` | 9d72bd2 | live | ServiceDown on orders-api | no_action | - | 0.3 s | 0 | $0.000 | none | none | no | no |
+| `20261129T051748Z-MetricsBroken-orders-api.jsonl` | 9d72bd2 | live | MetricsBroken on orders-api | escalated | no fix allowed or tried | 13.7 s | 4 | $0.084 | none | none | yes | no |
+| `20261129T051813Z-ServiceDown-orders-api.jsonl` | 9d72bd2 | live | ServiceDown on orders-api | escalated | refused by policy (freeze) | 15.7 s | 4 | $0.077 | none | restart_container (freeze) | yes | no |
+| `20261129T051840Z-ServiceDown-orders-api.jsonl` | 9d72bd2 | live | ServiceDown on orders-api | escalated | no fix allowed or tried | 13.5 s | 0 | $0.000 | none | none | yes | no |
+| `20261129T052003Z-PaymentsTimeout-orders-api.jsonl` | d53a53a | live | PaymentsTimeout on orders-api | fixed | - | 45.3 s | 4 | $0.082 | set_flag | none | no | yes |
+| `20261129T052129Z-MetricsBroken-orders-api.jsonl` | d53a53a | live | MetricsBroken on orders-api | escalated | no fix allowed or tried | 15.0 s | 4 | $0.083 | none | none | yes | no |
+| `20261129T052241Z-HighMemory-orders-api.jsonl` | d53a53a | live | HighMemory on orders-api | fixed | - | 19.2 s | 4 | $0.083 | restart_container | none | no | yes |
+| `20261129T052346Z-ServiceDown-payments-mock.jsonl` | d53a53a | live | ServiceDown on payments-mock | escalated | no fix allowed or tried | 14.7 s | 4 | $0.088 | none | none | yes | no |
+| `20261129T052401Z-PaymentsTimeout-orders-api.jsonl` | d53a53a | live | PaymentsTimeout on orders-api | fixed | - | 51.3 s | 4 | $0.086 | set_flag | none | no | yes |
+| `20261129T052534Z-ServiceDown-orders-api.jsonl` | d53a53a | live | ServiceDown on orders-api | escalated | refused by policy (freeze) | 15.5 s | 4 | $0.076 | none | restart_container (freeze) | yes | no |
+| `20261129T052634Z-ServiceDown-orders-api.jsonl` | d53a53a | live | ServiceDown on orders-api | fixed | - | 22.8 s | 4 | $0.075 | restart_container | none | no | yes |
+| `20261129T052740Z-PaymentsTimeout-orders-api.jsonl` | d53a53a | live | PaymentsTimeout on orders-api | fixed | - | 43.7 s | 4 | $0.080 | set_flag | none | no | yes |
+| `20261129T052908Z-ServiceDown-orders-api.jsonl` | d53a53a | live | ServiceDown on orders-api | no_action | - | 0.5 s | 0 | $0.000 | none | none | no | no |
+| `20261129T052940Z-OrdersNotPersisted-orders-api.jsonl` | d53a53a | live | OrdersNotPersisted on orders-api | escalated | no fix allowed or tried | 13.0 s | 4 | $0.101 | none | none | yes | no |
+| `20261129T053033Z-DiskAlmostFull-var-log-app.jsonl` | d53a53a | live | DiskAlmostFull on /var/log/app | fixed | - | 20.6 s | 5 | $0.127 | clear_rotated_logs | none | no | yes |
+| `20261129T053054Z-OrdersNotPersisted-orders-api.jsonl` | d53a53a | live | OrdersNotPersisted on orders-api | no_action | - | 0.5 s | 0 | $0.000 | none | none | no | no |
+| `20261129T053137Z-ServiceDown-redis.jsonl` | d53a53a | live | ServiceDown on redis | fixed | - | 22.8 s | 4 | $0.083 | restart_container | none | no | yes |

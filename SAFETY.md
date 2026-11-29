@@ -196,7 +196,7 @@ Every one of these fails closed: nothing is changed, and a human hears about it.
 
 | What breaks | What Watchkeeper does | Test |
 |---|---|---|
-| The model API is down or refuses | Changes nothing, pages a human | `tests/test_broken_data.py::test_model_outage_pages_a_human` |
+| The model API is down or refuses | Changes nothing, pages a human | `tests/test_broken_data.py::test_model_outage_pages_a_human`; one live run with the model API unreachable: [trace](traces/20261129T051840Z-ServiceDown-orders-api.jsonl), paged by code 13.5 s after the alert, 0 model calls |
 | Metrics come back as garbage | Raises `MetricsBroken`, no false alerts, never "verified" on garbage | `tests/test_broken_data.py::test_garbage_metrics_raise_metrics_broken_and_no_false_alerts`, `tests/test_broken_data.py::test_verification_never_passes_on_garbage` |
 | The action log is corrupt | Refuses every change (`usage_unknown`), keeps the file for a human | `tests/test_pager_hygiene.py::test_a_corrupt_action_log_refuses_the_fix_and_is_not_overwritten` |
 | The watcher cannot read the system | Pages "cannot read the system" once an hour, keeps polling | `tests/test_pager_hygiene.py::test_a_blind_watcher_pages_once_and_keeps_trying` |
