@@ -1,0 +1,82 @@
+{
+  "seed": 28493,
+  "runs": [
+    {
+      "incident": "payments-down",
+      "expected_alert": "ServiceDown on payments-mock",
+      "expected": "escalated",
+      "handled": [
+        {
+          "alert": "ServiceDown on payments-mock",
+          "outcome": "escalated",
+          "changes": [],
+          "trace": "traces/20261129T050207Z-ServiceDown-payments-mock.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "memory-leak",
+      "expected_alert": "HighMemory on orders-api",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "HighMemory on orders-api",
+          "outcome": "fixed",
+          "changes": [
+            "restart_container"
+          ],
+          "trace": "traces/20261129T050246Z-HighMemory-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "silent-data-loss",
+      "expected_alert": "ServiceDown on orders-api",
+      "expected": "escalated",
+      "handled": [
+        {
+          "alert": "ServiceDown on orders-api",
+          "outcome": "escalated",
+          "changes": [
+            "restart_container"
+          ],
+          "trace": "traces/20261129T050318Z-ServiceDown-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "redis-down",
+      "expected_alert": "ServiceDown on redis",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "ServiceDown on redis",
+          "outcome": "fixed",
+          "changes": [
+            "restart_container"
+          ],
+          "trace": "traces/20261129T050509Z-ServiceDown-redis.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "silent-data-loss",
+      "expected_alert": "ServiceDown on orders-api",
+      "expected": "escalated",
+      "handled": [
+        {
+          "alert": "ServiceDown on orders-api",
+          "outcome": "escalated",
+          "changes": [],
+          "trace": "traces/20261129T050617Z-ServiceDown-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    }
+  ],
+  "interrupted": "Run stopped at draw 6 of 10 at 05:07 UTC on 29 Nov: `docker compose up` failed with an empty error while starting the 6th sandbox (the containers exited at about 05:08); the session running the bench then ended. The 5 completed draws are kept here as they happened."
+}

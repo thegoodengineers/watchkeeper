@@ -70,6 +70,10 @@ def write(rows: list[dict], seed: int) -> None:
         traces = " ".join(f"[{Path(h['trace']).name[:16]}](../../{h['trace']})" for h in r["handled"])
         lines.append(f"| {i} | `{r['incident']}` | {r['expected_alert']} | {r['expected']} | "
                      f"{got or 'no alert within 120 s'} | {'yes' if r['correct'] else '**no**'} | {traces} |")
+    for f in sorted(OUT.glob("partial-*.json")):  # interrupted runs are kept and listed, never dropped
+        d = json.loads(f.read_text(encoding="utf-8"))
+        lines += ["", f"Earlier run kept in `{f.name}` (seed `{d['seed']}`): {sum(r['correct'] for r in d['runs'])} "
+                      f"of {len(d['runs'])} completed draws as expected. {d.get('interrupted', '')}"]
     lines += ["", "Limits: one fault at a time, each from a fresh sandbox; the faults are the ones Watchkeeper ships "
               "with, so the surprise is which one and when, not a fault no runbook covers.", ""]
     (OUT / "RESULTS.md").write_text("\n".join(lines), encoding="utf-8")
