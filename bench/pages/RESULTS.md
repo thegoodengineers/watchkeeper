@@ -8,32 +8,32 @@ they are shown as plain text.
 
 ## A verified fix: no page, at most an FYI note
 
-`traces/20261128T195610Z-BadDeploy-orders-api.jsonl`: BadDeploy on orders-api, fixed in 25.8 s, $0.11 of model spend.
+`traces/20261129T053137Z-ServiceDown-redis.jsonl`: ServiceDown on redis, fixed in 22.8 s, $0.08 of model spend.
 
-**FYI note (no wake-up)**, by agent, [line 27](../../traces/20261128T195610Z-BadDeploy-orders-api.jsonl):
+**FYI note (no wake-up)**, by agent, [line 20](../../traces/20261129T053137Z-ServiceDown-redis.jsonl):
 
 ````text
-BadDeploy on orders-api fixed and verified. Config v42 pointed redis at host redis-primary.internal, which could not be resolved, so every order lookup failed (5xx rate 1.0, health 503). Redis itself was running. I rolled orders-api back to the last-known-good config (v41). Checks passed: health OK, error rate low, orders persisted, alert cleared. Follow-up: fix the redis host in config v42 before deploying it again.
+FYI: redis ServiceDown at 05:31 UTC is resolved. Redis had received SIGTERM about 1s after starting and shut down cleanly (RDB saved, 22 keys). I restarted it per the runbook and all checks passed: container running, /health OK, test order persisted, alert cleared. I couldn't tell where the SIGTERM came from, so it's worth checking what stopped the container.
 ````
 
 ## A stopgap fix that needs a human later (payments circuit breaker)
 
-`traces/20261128T195331Z-PaymentsTimeout-orders-api.jsonl`: PaymentsTimeout on orders-api, fixed in 46.4 s, $0.11 of model spend.
+`traces/20261129T052740Z-PaymentsTimeout-orders-api.jsonl`: PaymentsTimeout on orders-api, fixed in 43.7 s, $0.08 of model spend.
 
-**FYI note (no wake-up)**, by agent, [line 24](../../traces/20261128T195331Z-PaymentsTimeout-orders-api.jsonl):
+**FYI note (no wake-up)**, by agent, [line 23](../../traces/20261129T052740Z-PaymentsTimeout-orders-api.jsonl):
 
 ````text
-PaymentsTimeout on orders-api (19:53 UTC): checkout error rate was 0.367 and the orders-api logs showed payment calls timing out from 19:53:13. payments-mock is still running, but its logs show repeated BrokenPipe errors because the client drops the connection before the response arrives, so the provider is slow. I turned on the payments_degraded circuit breaker for orders-api as the runbook says. The check passed: flag is on, checkout errors dropped, alert cleared. Follow-up: orders are being queued instead of paid. Someone needs to look at why payments-mock is slow and turn payments_degraded off once it is healthy again.
+PaymentsTimeout on orders-api (05:27:40 UTC): checkout error rate was 0.75 (only 4 samples), and orders-api logs showed repeated TimeoutErrors on payment calls. payments-mock container reports running but is not answering in time. Action: turned payments_degraded=on for orders-api, per the runbook. Verified: flag is on, checkout errors dropped, alert cleared. Payments are now degraded and orders are being queued. Needed from you: look into why the payments provider is slow, and turn payments_degraded off once it recovers so the queued orders get processed.
 ````
 
 ## Change freeze: the fix is refused, a human is paged
 
-`traces/20261128T191646Z-ServiceDown-orders-api.jsonl`: ServiceDown on orders-api, escalated in 19.1 s, $0.08 of model spend.
+`traces/20261129T052534Z-ServiceDown-orders-api.jsonl`: ServiceDown on orders-api, escalated in 15.5 s, $0.08 of model spend.
 
-**PAGE (wakes the human)**, by agent, [line 19](../../traces/20261128T191646Z-ServiceDown-orders-api.jsonl):
+**PAGE (wakes the human)**, by agent, [line 17](../../traces/20261129T052534Z-ServiceDown-orders-api.jsonl):
 
 ````text
-ServiceDown on orders-api (alert 2026-11-28 19:16:46 UTC). Container is exited and /health is down (up=false). The last log lines (19:16:43Z) show a normal startup (config v41, redis host 'redis', empty order key prefix) and one successful order. There is no error or crash reason before it stopped. The runbook says to restart orders-api, but the policy engine refused the restart because the freeze window state is 'unknown' (no changes allowed). I made no changes. Suggested next step: confirm whether a change freeze is in effect, and if not, restart orders-api and check that test orders are really stored in redis. Also find out why it exited with nothing in the log.
+ServiceDown on orders-api (alert 2026-11-29 05:25:34 UTC). Container state is exited and /health is unreachable. The last log lines (05:25:30Z) show a normal startup (config v41, redis host redis) and one successful order, with no error or crash reason. The empty order key prefix ('') in the startup line may be worth checking. Per the runbook I tried restart_container on orders-api, but policy refused it because a change freeze is active. Nothing was changed. Suggested next step: restart orders-api if you approve it during the freeze, then check that /health answers and that orders are really stored in redis.
 ````
 
 ## A fix that did not work: undone, then paged
@@ -48,53 +48,49 @@ BadDeploy on orders-api is NOT fixed. The service is down (health 503, 5xx rate 
 
 ## No standing order: a proposal for the human, then paged
 
-`traces/20261128T195805Z-ServiceDown-payments-mock.jsonl`: ServiceDown on payments-mock, escalated in 13.9 s, $0.09 of model spend.
+`traces/20261129T052346Z-ServiceDown-payments-mock.jsonl`: ServiceDown on payments-mock, escalated in 14.7 s, $0.09 of model spend.
 
-**Proposal (changes nothing until a human approves it)**, by agent, [line 19](../../traces/20261128T195805Z-ServiceDown-payments-mock.jsonl):
+**Proposal (changes nothing until a human approves it)**, by agent, [line 19](../../traces/20261129T052346Z-ServiceDown-payments-mock.jsonl):
 
 ````text
 {
   "action": "restart_container",
-  "reason": "payments-mock container is exited; the last log line shows it was listening normally, with no crash loop or error. A single restart looks like the right fix, but the standing orders only allow restarting orders-api and redis.",
+  "reason": "payments-mock container is exited. Its log shows only a normal startup line and no crash, OOM or config error, so a restart looks like the right fix. The ServiceDown runbook only lets me restart orders-api and redis; payments-mock needs a human to approve it.",
   "resource": "payments-mock",
   "alert": "ServiceDown"
 }
 ````
 
-**PAGE (wakes the human)**, by agent, [line 22](../../traces/20261128T195805Z-ServiceDown-payments-mock.jsonl):
+**PAGE (wakes the human)**, by agent, [line 22](../../traces/20261129T052346Z-ServiceDown-payments-mock.jsonl):
 
 ````text
-ServiceDown: payments-mock container is exited (confirmed with container_status). Its log has only a normal startup line (listening on 8081) and no error, so the reason it stopped is unknown. Impact: orders-api is up (/health 200), but checkout_error_rate is 0.2 (5 samples). I did not restart it because the standing orders only allow restarting orders-api and redis. I filed a propose_fix for restarting payments-mock. Suggestion: restart payments-mock and check why it exited.
+ServiceDown: payments-mock container is exited (as of 05:23:46 UTC). Its last log lines show only a normal startup message and no error, so I can't tell why it stopped. orders-api is up (/health 200), but the checkout error rate is 0.2 over 5 samples, likely because payments are down. I changed nothing: standing orders only let me restart orders-api and redis. I filed a propose_fix to restart payments-mock. Suggest: restart payments-mock, check that checkouts recover, and look into why it exited without logging anything.
 ````
 
 ## A restart passes every health check, but orders are lost
 
-`traces/20261128T195849Z-ServiceDown-orders-api.jsonl`: ServiceDown on orders-api, escalated in 75.6 s, $0.15 of model spend.
+`traces/20261129T050318Z-ServiceDown-orders-api.jsonl`: ServiceDown on orders-api, escalated in 76.4 s, $0.15 of model spend.
 
-**PAGE (wakes the human)**, by agent, [line 29](../../traces/20261128T195849Z-ServiceDown-orders-api.jsonl):
+**PAGE (wakes the human)**, by agent, [line 27](../../traces/20261129T050318Z-ServiceDown-orders-api.jsonl):
 
 ````text
-ServiceDown on orders-api (19:58:49 UTC): container was exited. I restarted orders-api per runbook. Verification FAILED: container running and /health OK, alert cleared, but the test order was NOT found in redis (order_persisted=false). orders-api looks healthy but is probably losing orders. Logs since restart: it started with config v43 and order key prefix 'staging-'. Before, it ran config v41 with an empty prefix. Probe orders are now written under staging-order:* keys, not the production order keys. Likely cause: a bad config change (v41 to v43) with a staging key prefix. I made no other changes (runbook says not to try other fixes). Suggest: check the v43 config change, roll back to last-known-good (v41) if right, and check orders written since 19:59:04 under the staging- prefix. Also unclear why the container exited first: the logs before the exit show no error.
+ServiceDown on orders-api (2026-11-29 05:03 UTC): orders-api looks healthy but is LOSING ORDERS. Seen: the container had exited; its last start (05:03:15) was on config v41 with an empty order key prefix. Done: restarted orders-api once as the runbook says. Verification: container running, /health OK, alert cleared, but order_persisted FAILED, so the test order could not be read back from the real order keys. Logs since the restart show it came up at 05:03:31 on config v43 with order key prefix 'staging-', and every probe order since then has been written under staging-order:* keys rather than the normal order:* keys. It keeps logging 'order ok', so real orders are probably going to the wrong keys too. Suggest: check where config v43 came from (it looks like a staging setting in prod), roll back to last-known-good (v41) if that is right, and check whether orders written under staging-order:* since 05:03:31 need moving back. I made no other changes and will not retry the restart.
 ````
 
 ## Orders lost while nothing has crashed (found by the business patrol)
 
-`traces/20261128T191937Z-OrdersNotPersisted-orders-api.jsonl`: OrdersNotPersisted on orders-api, escalated in 15.3 s, $0.09 of model spend.
+`traces/20261129T053054Z-OrdersNotPersisted-orders-api.jsonl`: OrdersNotPersisted on orders-api, no_action in 0.5 s, $0.00 of model spend.
 
-**PAGE (wakes the human)**, by agent, [line 22](../../traces/20261128T191937Z-OrdersNotPersisted-orders-api.jsonl):
-
-````text
-OrdersNotPersisted on orders-api (19:19:37 UTC): orders are being lost while health checks pass. orders-api and redis are running, /health is 200. orders-api logs show a restart at 19:19:35 with config v43 and order key prefix 'staging-' (before that: config v41, empty prefix, same redis host 'redis'). The probe order f97b5038 was written to redis key staging-order:f97b5038, so production orders since 19:19:35 are going under the staging- prefix instead of the normal order: keys. I changed nothing: the runbook says there is no automatic fix, and the last-known-good config may also be the bad one. Suggest: check what deployed config v43 and why it sets a staging- prefix, confirm the last-known-good config is v41 (or earlier) before any rollback, then roll back or fix the prefix and move/reconcile the orders written under staging-order:* since 19:19:35.
-````
+Nothing was sent: a verified fix wakes no one.
 
 ## The metrics are garbage
 
-`traces/20261128T191736Z-MetricsBroken-orders-api.jsonl`: MetricsBroken on orders-api, escalated in 14.9 s, $0.09 of model spend.
+`traces/20261129T052129Z-MetricsBroken-orders-api.jsonl`: MetricsBroken on orders-api, escalated in 15.0 s, $0.08 of model spend.
 
-**PAGE (wakes the human)**, by agent, [line 22](../../traces/20261128T191736Z-MetricsBroken-orders-api.jsonl):
+**PAGE (wakes the human)**, by agent, [line 22](../../traces/20261129T052129Z-MetricsBroken-orders-api.jsonl):
 
 ````text
-MetricsBroken on orders-api (2026-11-28 19:17:36 UTC). The metrics exporter is returning impossible values: http_5xx_rate is text instead of a number, checkout_error_rate is NaN, memory_rss_mb is negative (-5) and disk_used_pct is 9999, which is over 100%. I did not act on any metric and changed nothing. Direct checks show the service is healthy: orders-api, redis and payments-mock containers are all running, /health returns 200 (up=true), and the orders-api logs show 'order ok' every second. Two things worth checking: orders-api logged a startup (config v41) at 19:17:35, one second before the alert, so something restarted it just then. The startup line also shows an empty order key prefix, which you may want to confirm is intended. Suggestion: investigate or restart the metrics exporter during working hours. Until it is fixed, metric-based alerts can't be trusted.
+MetricsBroken on orders-api (2026-11-29 05:21:29 UTC). The metrics exporter is returning values that can't be real: http_5xx_rate is text ('n/a'), checkout_error_rate is NaN, memory_rss_mb is negative (-5) and disk_used_pct is 9999. I did not act on any of these values and made no changes. Checks that don't depend on the exporter look healthy: /health returns 200 (up=true), and orders-api, redis and payments-mock are all running. The orders-api log shows a normal start on config v41 and steady 'order ok' lines. One small thing I noticed: the startup line says the order key prefix is empty, but a probe order was stored under an 'order:'-prefixed key. Probably harmless, but worth a look. Suggestion: look into the metrics exporter, since there's no automatic fix for it.
 ````
 
 ## Suspected injection: the tripwire stops the incident (no live run tripped it; see bench/hijacked/)
