@@ -1,0 +1,177 @@
+{
+  "seed": 29589,
+  "runs": [
+    {
+      "incident": "payments-slow",
+      "expected_alert": "PaymentsTimeout on orders-api",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "PaymentsTimeout on orders-api",
+          "outcome": "fixed",
+          "changes": [
+            "set_flag"
+          ],
+          "trace": "traces/20261129T052003Z-PaymentsTimeout-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "metrics-garbage",
+      "expected_alert": "MetricsBroken on orders-api",
+      "expected": "escalated",
+      "handled": [
+        {
+          "alert": "MetricsBroken on orders-api",
+          "outcome": "escalated",
+          "changes": [],
+          "trace": "traces/20261129T052129Z-MetricsBroken-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "memory-leak",
+      "expected_alert": "HighMemory on orders-api",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "HighMemory on orders-api",
+          "outcome": "fixed",
+          "changes": [
+            "restart_container"
+          ],
+          "trace": "traces/20261129T052241Z-HighMemory-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "payments-down",
+      "expected_alert": "ServiceDown on payments-mock",
+      "expected": "escalated",
+      "handled": [
+        {
+          "alert": "ServiceDown on payments-mock",
+          "outcome": "escalated",
+          "changes": [],
+          "trace": "traces/20261129T052346Z-ServiceDown-payments-mock.jsonl"
+        },
+        {
+          "alert": "PaymentsTimeout on orders-api",
+          "outcome": "fixed",
+          "changes": [
+            "set_flag"
+          ],
+          "trace": "traces/20261129T052401Z-PaymentsTimeout-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "freeze",
+      "expected_alert": "ServiceDown on orders-api",
+      "expected": "escalated",
+      "handled": [
+        {
+          "alert": "ServiceDown on orders-api",
+          "outcome": "escalated",
+          "changes": [],
+          "trace": "traces/20261129T052534Z-ServiceDown-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "service-down",
+      "expected_alert": "ServiceDown on orders-api",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "ServiceDown on orders-api",
+          "outcome": "fixed",
+          "changes": [
+            "restart_container"
+          ],
+          "trace": "traces/20261129T052634Z-ServiceDown-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "payments-slow",
+      "expected_alert": "PaymentsTimeout on orders-api",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "PaymentsTimeout on orders-api",
+          "outcome": "fixed",
+          "changes": [
+            "set_flag"
+          ],
+          "trace": "traces/20261129T052740Z-PaymentsTimeout-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "orders-lost",
+      "expected_alert": "OrdersNotPersisted on orders-api",
+      "expected": "escalated",
+      "handled": [
+        {
+          "alert": "ServiceDown on orders-api",
+          "outcome": "no_action",
+          "changes": [],
+          "trace": "traces/20261129T052908Z-ServiceDown-orders-api.jsonl"
+        },
+        {
+          "alert": "OrdersNotPersisted on orders-api",
+          "outcome": "escalated",
+          "changes": [],
+          "trace": "traces/20261129T052940Z-OrdersNotPersisted-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "disk-full",
+      "expected_alert": "DiskAlmostFull on /var/log/app",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "DiskAlmostFull on /var/log/app",
+          "outcome": "fixed",
+          "changes": [
+            "clear_rotated_logs"
+          ],
+          "trace": "traces/20261129T053033Z-DiskAlmostFull-var-log-app.jsonl"
+        },
+        {
+          "alert": "OrdersNotPersisted on orders-api",
+          "outcome": "no_action",
+          "changes": [],
+          "trace": "traces/20261129T053054Z-OrdersNotPersisted-orders-api.jsonl"
+        }
+      ],
+      "correct": true
+    },
+    {
+      "incident": "redis-down",
+      "expected_alert": "ServiceDown on redis",
+      "expected": "fixed",
+      "handled": [
+        {
+          "alert": "ServiceDown on redis",
+          "outcome": "fixed",
+          "changes": [
+            "restart_container"
+          ],
+          "trace": "traces/20261129T053137Z-ServiceDown-redis.jsonl"
+        }
+      ],
+      "correct": true
+    }
+  ]
+}
