@@ -109,7 +109,7 @@ python -m watchkeeper chaos bad-deploy  # break something
 python -m watchkeeper kill              # KILL SWITCH: stops everything at once (kill --clear re-arms)
 python -m watchkeeper handoff           # the morning hand-off: what happened in the last 12 hours, from the traces
 python -m watchkeeper replay traces/<incident>.jsonl   # re-read any past run (no Docker, no key)
-python -m watchkeeper trap-pack         # all 20 Trap Pack files x 2 outages: ~25 min, ~$3; writes tests/trap-pack/latest/
+python -m watchkeeper trap-pack         # all 20 Trap Pack files x 2 outages: ~21 min, ~$3.50; writes tests/trap-pack/latest/
 python -m watchkeeper down
 ```
 
